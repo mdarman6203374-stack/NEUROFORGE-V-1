@@ -23,6 +23,15 @@ interface DatasetCleanerLabProps {
   language: Language;
 }
 
+interface GeminiAuditResult {
+  verdict: string;
+  leakageRiskLevel: string;
+  detectedFindings: string[];
+  preprocessingSteps: string[];
+  cleanPythonSnippet: string;
+  interviewCoachTip: string;
+}
+
 interface ParsedCsv {
   headers: string[];
   rows: Array<Record<string, string>>;
@@ -157,6 +166,10 @@ export const DatasetCleanerLab: React.FC<DatasetCleanerLabProps> = ({ language }
     window.__neuroforgePyodideInstance ? 'ready' : 'idle'
   );
   const [testResults, setTestResults] = useState<Array<{ label: string; passed: boolean }>>([]);
+  const [isAuditing, setIsAuditing] = useState<boolean>(false);
+  const [geminiAudit, setGeminiAudit] = useState<GeminiAuditResult | null>(null);
+  const [auditModelUsed, setAuditModelUsed] = useState<string>('');
+  const [auditError, setAuditError] = useState<string | null>(null);
   const numpyLoadedRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -209,6 +222,9 @@ for col in numeric_cols:
     setStderr(null);
     setTestResults([]);
     setUploadError(null);
+    setGeminiAudit(null);
+    setAuditError(null);
+    setAuditModelUsed('');
   };
 
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -240,6 +256,9 @@ for col in numeric_cols:
       setStdout('');
       setStderr(null);
       setTestResults([]);
+      setGeminiAudit(null);
+      setAuditError(null);
+      setAuditModelUsed('');
     };
     reader.readAsText(file);
   };
@@ -549,6 +568,46 @@ finally:
     } catch (err: any) {
       setRuntimeState('idle');
       setStderr(err?.message || 'Python execution failed.');
+    }
+  };
+
+  const handleRunGeminiAudit = async () => {
+    setIsAuditing(true);
+    setAuditError(null);
+    try {
+      const res = await fetch('/api/dataset/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          datasetName: customDatasetName || activeSample?.name || 'Active Dataset',
+          targetColumn,
+          totalRows: profiling.totalRows,
+          duplicateCount: profiling.duplicateCount,
+          columnsSummary: profiling.columns.map((c) => ({
+            name: c.name,
+            isNumeric: c.isNumeric,
+            missingPct: c.missingPct,
+            uniqueCount: c.uniqueCount,
+            outlierCount: c.outlierCount,
+            targetCorrelation: c.targetCorrelation,
+            isIdLike: c.isIdLike,
+            leakageReason: c.leakageReason,
+          })),
+          sampleCsvHead: csvText.split('\n').slice(0, 10).join('\n'),
+          pythonCode,
+          language,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok || !data?.audit) {
+        throw new Error(data?.error || 'Gemini dataset audit failed.');
+      }
+      setGeminiAudit(data.audit);
+      setAuditModelUsed(String(data.modelUsed || 'gemini-4-hydrogen'));
+    } catch (err: any) {
+      setAuditError(err?.message || 'Unable to reach Gemini Dataset Auditor.');
+    } finally {
+      setIsAuditing(false);
     }
   };
 
@@ -984,6 +1043,137 @@ finally:
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Gemini Leakage & Pipeline Auditor */}
+      <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                {language === 'hinglish'
+                  ? 'Gemini Leakage & Pipeline Auditor'
+                  : 'Gemini Leakage & Preprocessing Auditor'}
+              </h3>
+              {auditModelUsed && (
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  · {auditModelUsed}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {language === 'hinglish'
+                ? 'Active CSV profile aur aapka Python code Gemini ko bhejkar hidden target leakage, split contamination, aur clean pipeline generate karein.'
+                : 'Audit your active CSV features and Python preprocessing script with Gemini for subtle target leakage, train/test contamination, and a clean Pyodide-ready pipeline.'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={isAuditing}
+            onClick={() => void handleRunGeminiAudit()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {isAuditing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {isAuditing
+                ? 'Auditing with Gemini...'
+                : language === 'hinglish'
+                ? 'Gemini Leakage Audit Chalayein'
+                : 'Audit Leakage & Pipeline with Gemini'}
+            </span>
+          </button>
+        </div>
+
+        {auditError && (
+          <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
+            {auditError}
+          </div>
+        )}
+
+        {geminiAudit && (
+          <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                {geminiAudit.verdict}
+              </div>
+              <span
+                className={`text-xs font-mono font-semibold px-2.5 py-1 rounded-lg border ${
+                  /high|critical|severe/i.test(geminiAudit.leakageRiskLevel)
+                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                    : /low|safe|clean/i.test(geminiAudit.leakageRiskLevel)
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                Leakage Risk: {geminiAudit.leakageRiskLevel}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Detected Leakage & Quality Findings
+                </div>
+                <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                  {geminiAudit.detectedFindings.map((item, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Recommended Split-First Order
+                </div>
+                <ol className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 list-decimal list-inside">
+                  {geminiAudit.preprocessingSteps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+
+            {geminiAudit.interviewCoachTip && (
+              <div className="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/50 dark:bg-indigo-950/30 text-xs text-slate-700 dark:text-slate-200">
+                <span className="font-bold text-indigo-700 dark:text-indigo-300 mr-1.5">
+                  Interview Takeaway:
+                </span>
+                {geminiAudit.interviewCoachTip}
+              </div>
+            )}
+
+            {geminiAudit.cleanPythonSnippet && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Gemini generated a leak-free Python + NumPy pipeline tailored to your active columns.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPythonCode(geminiAudit.cleanPythonSnippet);
+                    setCodeMode('clean');
+                    setStdout('');
+                    setStderr(null);
+                    setTestResults([]);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Load Clean Pipeline into Editor</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Bottom Section: In-Browser Python Leakage Fixer & Verifier (Pyodide Wasm) */}

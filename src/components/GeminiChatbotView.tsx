@@ -14,7 +14,8 @@ import {
   ExternalLink,
   Loader2,
   Cloud,
-  HardDrive
+  HardDrive,
+  Brain
 } from 'lucide-react';
 import { Language, LearnerTutorContext } from '../types';
 import { LiveVoiceMentor } from './LiveVoiceMentor';
@@ -61,6 +62,7 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
   const [inputPrompt, setInputPrompt] = useState<string>('');
   const [selectedModel, setSelectedModel] = useState<string>('gemini-4-hydrogen');
   const [enableSearchGrounding, setEnableSearchGrounding] = useState<boolean>(false);
+  const [enableHighThinking, setEnableHighThinking] = useState<boolean>(true);
   const [selectedRole, setSelectedRole] = useState<string>('socratic-tutor');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -126,6 +128,7 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
           messages: conversationPayload,
           model: selectedModel,
           enableSearchGrounding: enableSearchGrounding && selectedModel === 'gemini-4-hydrogen',
+          highThinking: enableHighThinking && selectedModel === 'gemini-4-hydrogen',
           userRole: selectedRole,
           learnerContext,
         }),
@@ -222,6 +225,14 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
             <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
               ALWAYS ONLINE
             </span>
+            {enableHighThinking && selectedModel === 'gemini-4-hydrogen' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-indigo-300 flex items-center gap-1 font-mono">
+                  <Brain className="w-3 h-3" /> High Thinking
+                </span>
+              </>
+            )}
             {enableSearchGrounding && selectedModel === 'gemini-4-hydrogen' && (
               <>
                 <span aria-hidden="true">·</span>
@@ -305,11 +316,26 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
             </select>
           </div>
 
+          {/* High Thinking Toggle */}
+          <button
+            onClick={() => setEnableHighThinking(!enableHighThinking)}
+            disabled={selectedModel !== 'gemini-4-hydrogen'}
+            className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              enableHighThinking && selectedModel === 'gemini-4-hydrogen'
+                ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
+                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 opacity-70'
+            }`}
+            title="Enable ThinkingLevel.HIGH deep reasoning on gemini-4-hydrogen"
+          >
+            <Brain className="w-3.5 h-3.5" />
+            <span>High Thinking</span>
+          </button>
+
           {/* Search Grounding Toggle */}
           <button
             onClick={() => setEnableSearchGrounding(!enableSearchGrounding)}
             disabled={selectedModel !== 'gemini-4-hydrogen'}
-            className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               enableSearchGrounding && selectedModel === 'gemini-4-hydrogen'
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
                 : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 opacity-70'

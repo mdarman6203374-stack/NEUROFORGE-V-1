@@ -172,6 +172,24 @@ export const API_ENDPOINTS_CATALOG = [
     path: '/api/backup/validate',
     summary: 'Validate & sanitize an uploaded progress backup JSON payload',
     sample: '/api/backup/validate'
+  },
+  {
+    method: 'POST',
+    path: '/api/book/assist',
+    summary: 'Gemini Chapter Copilot: analogies, Python debugging & custom interview Q&A',
+    sample: '/api/book/assist'
+  },
+  {
+    method: 'POST',
+    path: '/api/dataset/audit',
+    summary: 'Gemini ML Dataset Leakage & Preprocessing Pipeline Auditor',
+    sample: '/api/dataset/audit'
+  },
+  {
+    method: 'POST',
+    path: '/api/database/insights',
+    summary: 'Gemini Relational CSV Schema, PostgreSQL DDL & Pandas Analytics Assistant',
+    sample: '/api/database/insights'
   }
 ];
 

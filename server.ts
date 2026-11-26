@@ -72,6 +72,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       messages, // Array of { role: 'user' | 'model', content: string }
       model = 'gemini-4-hydrogen',
       enableSearchGrounding = false,
+      highThinking = true,
       userRole = 'socratic-tutor',
       learnerContext = null,
     } = req.body;
@@ -133,6 +134,9 @@ app.post('/api/chat', async (req: Request, res: Response) => {
         };
         if (attempt.useSearch) {
           config.tools = [{ googleSearch: {} }];
+        }
+        if (attempt.modelName === 'gemini-4-hydrogen' && highThinking !== false) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
         }
 
         response = await ai.models.generateContent({
@@ -256,9 +260,9 @@ Requirements:
 3. Include a concise 1-2 sentence explanation for why the correct answer is right.
 4. ${langDirective}`;
 
-    const attempts: Array<{ modelName: string; useLowThinking: boolean }> = [
-      { modelName: 'gemini-4-hydrogen', useLowThinking: true },
-      { modelName: 'gemini-3.1-flash-lite', useLowThinking: false }
+    const attempts: Array<{ modelName: string; useHighThinking: boolean }> = [
+      { modelName: 'gemini-4-hydrogen', useHighThinking: true },
+      { modelName: 'gemini-3.1-flash-lite', useHighThinking: false }
     ];
 
     let response: any = null;
@@ -296,8 +300,8 @@ Requirements:
           }
         };
 
-        if (attempt.useLowThinking) {
-          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        if (attempt.useHighThinking) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
         }
 
         response = await ai.models.generateContent({
@@ -453,9 +457,9 @@ Grading Rubric:
 
 ${langDirective}`;
 
-    const attempts: Array<{ modelName: string; useLowThinking: boolean }> = [
-      { modelName: 'gemini-4-hydrogen', useLowThinking: true },
-      { modelName: 'gemini-3.1-flash-lite', useLowThinking: false }
+    const attempts: Array<{ modelName: string; useHighThinking: boolean }> = [
+      { modelName: 'gemini-4-hydrogen', useHighThinking: true },
+      { modelName: 'gemini-3.1-flash-lite', useHighThinking: false }
     ];
 
     let response: any = null;
@@ -509,8 +513,8 @@ ${langDirective}`;
           }
         };
 
-        if (attempt.useLowThinking) {
-          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        if (attempt.useHighThinking) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
         }
 
         response = await ai.models.generateContent({
@@ -628,12 +632,16 @@ Instructions:
 
     for (const modelName of attempts) {
       try {
+        const config: any = {
+          systemInstruction: String(systemPrompt || 'You are a grounded RAG assistant.'),
+        };
+        if (modelName === 'gemini-4-hydrogen') {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
         response = await ai.models.generateContent({
           model: modelName,
           contents: prompt,
-          config: {
-            systemInstruction: String(systemPrompt || 'You are a grounded RAG assistant.')
-          }
+          config,
         });
         modelUsed = modelName;
         break;
@@ -737,28 +745,32 @@ Requirements:
 
     for (const modelName of attempts) {
       try {
+        const config: any = {
+          systemInstruction:
+            'You are a Staff AI Engineer conducting a rigorous technical interview strictly calibrated to the candidate syllabus in JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              question: { type: Type.STRING },
+              focusConceptId: { type: Type.STRING },
+              focusConceptTitle: { type: Type.STRING },
+              constraints: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING }
+              },
+              hint: { type: Type.STRING }
+            },
+            required: ['question', 'focusConceptId', 'focusConceptTitle', 'constraints', 'hint']
+          }
+        };
+        if (modelName === 'gemini-4-hydrogen') {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
         response = await ai.models.generateContent({
           model: modelName,
           contents: prompt,
-          config: {
-            systemInstruction:
-              'You are a Staff AI Engineer conducting a rigorous technical interview strictly calibrated to the candidate syllabus in JSON.',
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                question: { type: Type.STRING },
-                focusConceptId: { type: Type.STRING },
-                focusConceptTitle: { type: Type.STRING },
-                constraints: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING }
-                },
-                hint: { type: Type.STRING }
-              },
-              required: ['question', 'focusConceptId', 'focusConceptTitle', 'constraints', 'hint']
-            }
-          }
+          config,
         });
         modelUsed = modelName;
         break;
@@ -841,37 +853,41 @@ Language: ${language === 'hinglish' ? 'Clear technical English with natural Hing
 
     for (const modelName of attempts) {
       try {
+        const config: any = {
+          systemInstruction:
+            'You are a Principal AI Interview Bar-Raiser returning strict calibrated interview feedback in JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              depthScore: { type: Type.INTEGER },
+              edgeCasesScore: { type: Type.INTEGER },
+              clarityScore: { type: Type.INTEGER },
+              overallVerdict: { type: Type.STRING },
+              strongPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+              missedPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+              followUpQuestion: { type: Type.STRING },
+              modelOutline: { type: Type.STRING }
+            },
+            required: [
+              'depthScore',
+              'edgeCasesScore',
+              'clarityScore',
+              'overallVerdict',
+              'strongPoints',
+              'missedPoints',
+              'followUpQuestion',
+              'modelOutline'
+            ]
+          }
+        };
+        if (modelName === 'gemini-4-hydrogen') {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
         response = await ai.models.generateContent({
           model: modelName,
           contents: prompt,
-          config: {
-            systemInstruction:
-              'You are a Principal AI Interview Bar-Raiser returning strict calibrated interview feedback in JSON.',
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                depthScore: { type: Type.INTEGER },
-                edgeCasesScore: { type: Type.INTEGER },
-                clarityScore: { type: Type.INTEGER },
-                overallVerdict: { type: Type.STRING },
-                strongPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
-                missedPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
-                followUpQuestion: { type: Type.STRING },
-                modelOutline: { type: Type.STRING }
-              },
-              required: [
-                'depthScore',
-                'edgeCasesScore',
-                'clarityScore',
-                'overallVerdict',
-                'strongPoints',
-                'missedPoints',
-                'followUpQuestion',
-                'modelOutline'
-              ]
-            }
-          }
+          config,
         });
         modelUsed = modelName;
         break;
@@ -967,35 +983,39 @@ Return valid JSON matching the schema:
 
     for (const modelName of attempts) {
       try {
+        const config: any = {
+          systemInstruction:
+            'You are a pragmatic Principal AI Systems Architect preventing over-engineering and designing resilient RAG, Fine-Tuning, and Agentic architectures.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              verdict: { type: Type.STRING },
+              fitScore: { type: Type.INTEGER },
+              recommendedArchitecture: { type: Type.STRING },
+              costSavingsInsight: { type: Type.STRING },
+              failureModes: { type: Type.ARRAY, items: { type: Type.STRING } },
+              blueprintSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
+              whyNotAlternatives: { type: Type.ARRAY, items: { type: Type.STRING } }
+            },
+            required: [
+              'verdict',
+              'fitScore',
+              'recommendedArchitecture',
+              'costSavingsInsight',
+              'failureModes',
+              'blueprintSteps',
+              'whyNotAlternatives'
+            ]
+          }
+        };
+        if (modelName === 'gemini-4-hydrogen') {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
         response = await ai.models.generateContent({
           model: modelName,
           contents: prompt,
-          config: {
-            systemInstruction:
-              'You are a pragmatic Principal AI Systems Architect preventing over-engineering and designing resilient RAG, Fine-Tuning, and Agentic architectures.',
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                verdict: { type: Type.STRING },
-                fitScore: { type: Type.INTEGER },
-                recommendedArchitecture: { type: Type.STRING },
-                costSavingsInsight: { type: Type.STRING },
-                failureModes: { type: Type.ARRAY, items: { type: Type.STRING } },
-                blueprintSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
-                whyNotAlternatives: { type: Type.ARRAY, items: { type: Type.STRING } }
-              },
-              required: [
-                'verdict',
-                'fitScore',
-                'recommendedArchitecture',
-                'costSavingsInsight',
-                'failureModes',
-                'blueprintSteps',
-                'whyNotAlternatives'
-              ]
-            }
-          }
+          config,
         });
         modelUsed = modelName;
         break;
@@ -1099,46 +1119,50 @@ Instructions:
 
     for (const modelName of attempts) {
       try {
+        const config: any = {
+          systemInstruction:
+            'You are an expert AI Engineering spaced-repetition tutor creating high-yield active recall challenges in strict JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              cards: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    conceptId: { type: Type.STRING },
+                    conceptTitle: { type: Type.STRING },
+                    phaseNumber: { type: Type.INTEGER },
+                    challengeType: { type: Type.STRING },
+                    prompt: { type: Type.STRING },
+                    hint: { type: Type.STRING },
+                    answer: { type: Type.STRING },
+                    hinglishAnswer: { type: Type.STRING },
+                  },
+                  required: [
+                    'conceptId',
+                    'conceptTitle',
+                    'phaseNumber',
+                    'challengeType',
+                    'prompt',
+                    'hint',
+                    'answer',
+                    'hinglishAnswer',
+                  ],
+                },
+              },
+            },
+            required: ['cards'],
+          },
+        };
+        if (modelName === 'gemini-4-hydrogen') {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
         response = await ai.models.generateContent({
           model: modelName,
           contents: prompt,
-          config: {
-            systemInstruction:
-              'You are an expert AI Engineering spaced-repetition tutor creating high-yield active recall challenges in strict JSON.',
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                cards: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      conceptId: { type: Type.STRING },
-                      conceptTitle: { type: Type.STRING },
-                      phaseNumber: { type: Type.INTEGER },
-                      challengeType: { type: Type.STRING },
-                      prompt: { type: Type.STRING },
-                      hint: { type: Type.STRING },
-                      answer: { type: Type.STRING },
-                      hinglishAnswer: { type: Type.STRING },
-                    },
-                    required: [
-                      'conceptId',
-                      'conceptTitle',
-                      'phaseNumber',
-                      'challengeType',
-                      'prompt',
-                      'hint',
-                      'answer',
-                      'hinglishAnswer',
-                    ],
-                  },
-                },
-              },
-              required: ['cards'],
-            },
-          },
+          config,
         });
         modelUsed = modelName;
         break;
@@ -1551,6 +1575,425 @@ app.post('/api/backup/validate', (req: Request, res: Response) => {
     });
   } catch (error: any) {
     res.status(400).json({ valid: false, error: error.message || 'Invalid backup format' });
+  }
+});
+
+/**
+ * Gemini Intelligence 1: Python & AI Book Chapter Copilot (/api/book/assist)
+ */
+app.post('/api/book/assist', async (req: Request, res: Response) => {
+  try {
+    const {
+      chapterNumber = 1,
+      chapterTitle = '',
+      chapterLevel = 'Beginner',
+      roadmapPhase = '',
+      chapterContent = '',
+      codeTitle = '',
+      userCode = '',
+      codeError = '',
+      userQuestion = '',
+      mode = 'explain-simply',
+      language = 'english',
+    } = req.body || {};
+
+    if (!chapterTitle) {
+      res.status(400).json({ error: 'chapterTitle is required' });
+      return;
+    }
+
+    const langDirective =
+      language === 'hinglish'
+        ? 'Write explanations in clear, encouraging Hinglish (simple everyday Roman Hindi + accurate English technical terms).'
+        : 'Write crisp, high-clarity technical English.';
+
+    const modeDirective =
+      mode === 'debug-code'
+        ? `Analyze the learner's Python snippet (${codeTitle || 'script.py'}) and error/output below. Point out exact bugs, edge cases, Pythonic improvements, and return a fixed runnable snippet in improvedCode.`
+        : mode === 'extra-qa'
+        ? `Generate 2 fresh, non-trivial technical interview questions and concise rubric answers tailored specifically to Chapter ${chapterNumber} ("${chapterTitle}", ${chapterLevel}). Populate extraQAs with 2 items.`
+        : mode === 'ask'
+        ? `Answer the learner's specific question concisely using first principles and a small Python mental model or example tied to this chapter.`
+        : `Re-explain this chapter's core intuition using a concrete, memorable real-world analogy and 3 crisp takeaways tailored to a ${chapterLevel} learner.`;
+
+    const prompt = `You are the interactive Gemini Book Copilot embedded inside TensorPlay AI's "Complete Python & AI Engineering Book".
+
+Chapter ${chapterNumber}: ${chapterTitle} (${chapterLevel} · ${roadmapPhase})
+Chapter Context Summary:
+${String(chapterContent).slice(0, 2200)}
+
+Active Python Code (${codeTitle}):
+\`\`\`python
+${String(userCode).slice(0, 2000)}
+\`\`\`
+${codeError ? `Console Output / Error:\n${String(codeError).slice(0, 800)}` : ''}
+${userQuestion ? `Learner Question: "${String(userQuestion).slice(0, 600)}"` : ''}
+
+Task (${mode}):
+${modeDirective}
+${langDirective}`;
+
+    const attempts: Array<{ modelName: string; useHighThinking: boolean }> = [
+      { modelName: 'gemini-4-hydrogen', useHighThinking: true },
+      { modelName: 'gemini-3.1-flash-lite', useHighThinking: false },
+    ];
+
+    let response: any = null;
+    let modelUsed = 'gemini-4-hydrogen';
+    let lastError: any = null;
+
+    for (const attempt of attempts) {
+      try {
+        const config: any = {
+          systemInstruction:
+            'You are a Principal AI & Python Educator returning clear, accurate pedagogical responses in strict JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              headline: { type: Type.STRING },
+              answer: { type: Type.STRING },
+              keyTakeaways: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              improvedCode: { type: Type.STRING },
+              extraQAs: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question: { type: Type.STRING },
+                    answer: { type: Type.STRING },
+                  },
+                  required: ['question', 'answer'],
+                },
+              },
+            },
+            required: ['headline', 'answer', 'keyTakeaways'],
+          },
+        };
+        if (attempt.useHighThinking) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
+        response = await ai.models.generateContent({
+          model: attempt.modelName,
+          contents: prompt,
+          config,
+        });
+        modelUsed = attempt.modelName;
+        break;
+      } catch (err: any) {
+        lastError = err;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
+    if (!response) {
+      const msg = String(lastError?.message || 'Book Copilot failed');
+      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+        res.status(429).json({ error: 'Gemini API rate limit reached. Wait a moment and retry.' });
+        return;
+      }
+      if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+        res.status(403).json({ error: 'Gemini API key error. Check your key in Settings > Secrets.' });
+        return;
+      }
+      res.status(502).json({ error: 'Unable to reach Gemini Book Copilot right now.' });
+      return;
+    }
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    res.json({
+      ok: true,
+      modelUsed,
+      result: {
+        headline: String(parsed.headline || chapterTitle),
+        answer: String(parsed.answer || ''),
+        keyTakeaways: Array.isArray(parsed.keyTakeaways)
+          ? parsed.keyTakeaways.map(String).slice(0, 5)
+          : [],
+        improvedCode: typeof parsed.improvedCode === 'string' ? parsed.improvedCode : '',
+        extraQAs: Array.isArray(parsed.extraQAs)
+          ? parsed.extraQAs
+              .filter((q: any) => q?.question && q?.answer)
+              .slice(0, 3)
+              .map((q: any) => ({
+                question: String(q.question),
+                answer: String(q.answer),
+              }))
+          : [],
+      },
+    });
+  } catch (error: any) {
+    console.error('Book Assist API Error:', error);
+    res.status(500).json({ error: error?.message || 'Failed to run Gemini Book Copilot' });
+  }
+});
+
+/**
+ * Gemini Intelligence 2: ML Dataset Leakage & Preprocessing Auditor (/api/dataset/audit)
+ */
+app.post('/api/dataset/audit', async (req: Request, res: Response) => {
+  try {
+    const {
+      datasetName = 'Dataset',
+      targetColumn = '',
+      totalRows = 0,
+      duplicateCount = 0,
+      columnsSummary = [],
+      sampleCsvHead = '',
+      pythonCode = '',
+      language = 'english',
+    } = req.body || {};
+
+    if (!targetColumn || !Array.isArray(columnsSummary)) {
+      res.status(400).json({ error: 'targetColumn and columnsSummary are required' });
+      return;
+    }
+
+    const langDirective =
+      language === 'hinglish'
+        ? 'Write verdict, findings, and interviewCoachTip in crisp Hinglish (technical ML terms in English + intuitive Roman Hindi explanation).'
+        : 'Write crisp senior ML engineering English.';
+
+    const prompt = `Perform an expert Machine Learning Data Quality & Train/Test Leakage Audit on this dataset and preprocessing script.
+
+Dataset: ${datasetName}
+Target Column: ${targetColumn}
+Total Rows: ${totalRows} | Exact Duplicate Rows: ${duplicateCount}
+
+Column Profiles:
+${JSON.stringify(columnsSummary.slice(0, 18), null, 2)}
+
+CSV Preview (first rows):
+${String(sampleCsvHead).slice(0, 1400)}
+
+User's Current Python Preprocessing Script:
+\`\`\`python
+${String(pythonCode).slice(0, 2000)}
+\`\`\`
+
+Tasks:
+1. Identify subtle target leakage, post-event columns, ID memorization risks, skewed/outlier corruption, or train/test split mistakes (both in the CSV features and in the Python script).
+2. Recommend an ordered leak-free preprocessing pipeline (split first -> fit imputer/IQR/scaler strictly on X_train -> transform X_test).
+3. Provide a clean, executable pure-Python + NumPy snippet tailored specifically to these exact CSV headers ("${columnsSummary.map((c: any) => c.name).slice(0, 8).join(', ')}") using \`DATASET_CSV\` so it runs immediately in the browser Pyodide runner without sklearn dependency errors if possible (or standard csv + numpy).
+4. ${langDirective}`;
+
+    const attempts: Array<{ modelName: string; useHighThinking: boolean }> = [
+      { modelName: 'gemini-4-hydrogen', useHighThinking: true },
+      { modelName: 'gemini-3.1-flash-lite', useHighThinking: false },
+    ];
+
+    let response: any = null;
+    let modelUsed = 'gemini-4-hydrogen';
+    let lastError: any = null;
+
+    for (const attempt of attempts) {
+      try {
+        const config: any = {
+          systemInstruction:
+            'You are a Principal ML Data Engineer auditing datasets and Python pipelines for target leakage, train/test contamination, and data corruption in strict JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              verdict: { type: Type.STRING },
+              leakageRiskLevel: { type: Type.STRING },
+              detectedFindings: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              preprocessingSteps: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              cleanPythonSnippet: { type: Type.STRING },
+              interviewCoachTip: { type: Type.STRING },
+            },
+            required: [
+              'verdict',
+              'leakageRiskLevel',
+              'detectedFindings',
+              'preprocessingSteps',
+              'cleanPythonSnippet',
+              'interviewCoachTip',
+            ],
+          },
+        };
+        if (attempt.useHighThinking) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
+        response = await ai.models.generateContent({
+          model: attempt.modelName,
+          contents: prompt,
+          config,
+        });
+        modelUsed = attempt.modelName;
+        break;
+      } catch (err: any) {
+        lastError = err;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
+    if (!response) {
+      const msg = String(lastError?.message || 'Dataset audit failed');
+      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+        res.status(429).json({ error: 'Gemini API rate limit reached. Please retry in a moment.' });
+        return;
+      }
+      if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+        res.status(403).json({ error: 'Gemini API key error. Check Settings > Secrets.' });
+        return;
+      }
+      res.status(502).json({ error: 'Unable to audit dataset with Gemini right now.' });
+      return;
+    }
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    res.json({
+      ok: true,
+      modelUsed,
+      audit: {
+        verdict: String(parsed.verdict || 'Audit Complete'),
+        leakageRiskLevel: String(parsed.leakageRiskLevel || 'Moderate'),
+        detectedFindings: Array.isArray(parsed.detectedFindings)
+          ? parsed.detectedFindings.map(String).slice(0, 6)
+          : [],
+        preprocessingSteps: Array.isArray(parsed.preprocessingSteps)
+          ? parsed.preprocessingSteps.map(String).slice(0, 6)
+          : [],
+        cleanPythonSnippet: String(parsed.cleanPythonSnippet || ''),
+        interviewCoachTip: String(parsed.interviewCoachTip || ''),
+      },
+    });
+  } catch (error: any) {
+    console.error('Dataset Audit Error:', error);
+    res.status(500).json({ error: error?.message || 'Failed to audit dataset with Gemini' });
+  }
+});
+
+/**
+ * Gemini Intelligence 3: Normalized Database Schema, SQL & Analytics Assistant (/api/database/insights)
+ */
+app.post('/api/database/insights', async (req: Request, res: Response) => {
+  try {
+    const {
+      tableName = '',
+      tier = 'firestore',
+      primaryKey = '',
+      tableDescription = '',
+      columns = [],
+      sampleRows = [],
+      allTableNames = [],
+      userPrompt = 'Generate PostgreSQL DDL with foreign keys and an analytical Pandas snippet for this CSV table.',
+      language = 'english',
+    } = req.body || {};
+
+    if (!tableName || !Array.isArray(columns)) {
+      res.status(400).json({ error: 'tableName and columns array are required' });
+      return;
+    }
+
+    const langDirective =
+      language === 'hinglish'
+        ? 'Write summary and modelingNote in clear Hinglish (technical SQL/DB terms in English + intuitive Roman Hindi).'
+        : 'Write crisp senior data-engineering English.';
+
+    const prompt = `You are a Principal Data Architect helping a developer work with the normalized 1NF CSV export tables from TensorPlay AI.
+
+Active Table: ${tableName}.csv (${tier} tier · Primary Key: ${primaryKey})
+Description: ${tableDescription}
+Columns Schema:
+${JSON.stringify(columns.slice(0, 25), null, 2)}
+
+Sample Rows (truncated for privacy/size):
+${JSON.stringify(sampleRows.slice(0, 8), null, 2)}
+
+Related Tables Available in Export Bundle:
+${Array.isArray(allTableNames) ? allTableNames.slice(0, 35).join(', ') : ''}
+
+User Request:
+"${String(userPrompt).slice(0, 600)}"
+
+Requirements:
+1. Give a crisp engineering answer addressing the user's exact request (summary).
+2. Provide clean PostgreSQL SQL (CREATE TABLE or analytical SELECT/JOIN query referencing related tables where useful) in sqlQuery.
+3. Provide clean Python pandas code loading "${tableName}.csv" (e.g. pd.read_csv(...)) for inspection or joins in pandasCode.
+4. Provide one practical schema/indexing or data quality note in modelingNote.
+5. ${langDirective}`;
+
+    const attempts: Array<{ modelName: string; useHighThinking: boolean }> = [
+      { modelName: 'gemini-4-hydrogen', useHighThinking: true },
+      { modelName: 'gemini-3.1-flash-lite', useHighThinking: false },
+    ];
+
+    let response: any = null;
+    let modelUsed = 'gemini-4-hydrogen';
+    let lastError: any = null;
+
+    for (const attempt of attempts) {
+      try {
+        const config: any = {
+          systemInstruction:
+            'You are a Principal Relational Database & Data Engineering Architect generating accurate PostgreSQL DDL/queries and Pandas scripts in strict JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              summary: { type: Type.STRING },
+              sqlQuery: { type: Type.STRING },
+              pandasCode: { type: Type.STRING },
+              modelingNote: { type: Type.STRING },
+            },
+            required: ['summary', 'sqlQuery', 'pandasCode', 'modelingNote'],
+          },
+        };
+        if (attempt.useHighThinking) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+        }
+        response = await ai.models.generateContent({
+          model: attempt.modelName,
+          contents: prompt,
+          config,
+        });
+        modelUsed = attempt.modelName;
+        break;
+      } catch (err: any) {
+        lastError = err;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
+    if (!response) {
+      const msg = String(lastError?.message || 'Database insights failed');
+      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+        res.status(429).json({ error: 'Gemini API rate limit reached. Wait a moment and retry.' });
+        return;
+      }
+      if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+        res.status(403).json({ error: 'Gemini API key error. Check Settings > Secrets.' });
+        return;
+      }
+      res.status(502).json({ error: 'Unable to query Gemini Schema Assistant right now.' });
+      return;
+    }
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    res.json({
+      ok: true,
+      modelUsed,
+      insight: {
+        summary: String(parsed.summary || ''),
+        sqlQuery: String(parsed.sqlQuery || ''),
+        pandasCode: String(parsed.pandasCode || ''),
+        modelingNote: String(parsed.modelingNote || ''),
+      },
+    });
+  } catch (error: any) {
+    console.error('Database Insights Error:', error);
+    res.status(500).json({ error: error?.message || 'Failed to generate database insights' });
   }
 });
 
