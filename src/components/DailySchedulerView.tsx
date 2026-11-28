@@ -153,6 +153,30 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   >({});
   const [focusTipLoading, setFocusTipLoading] = useState<boolean>(false);
   const [focusTipError, setFocusTipError] = useState<string | null>(null);
+  const [focusElapsedSeconds, setFocusElapsedSeconds] = useState<number>(0);
+  const [isInsightsOpen, setIsInsightsOpen] = useState<boolean>(false);
+  const [insightsLoading, setInsightsLoading] = useState<boolean>(false);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
+  const [focusInsightsData, setFocusInsightsData] = useState<{
+    headline: string;
+    modelUsed?: string;
+    timeSpent: { metric: string; summary: string };
+    keyConceptsLearned: { metric: string; summary: string; items: string[] };
+    remainingTasks: { metric: string; summary: string; items: string[] };
+  } | null>(null);
+
+  // Track active deep-work elapsed seconds while Focus AI Mode is enabled
+  useEffect(() => {
+    if (!isFocusMode) {
+      setFocusElapsedSeconds(0);
+      setIsInsightsOpen(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setFocusElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isFocusMode]);
 
   // Keep saved day notes list in sync whenever notes are edited, cleared, or imported
   useEffect(() => {
@@ -302,6 +326,79 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocusMode, activeFocusTipKey]);
 
+  const computeTodayFocusMinutes = (): number => {
+    let loggedMinsToday = 0;
+    try {
+      const todayPrefix = new Date().toISOString().split('T')[0];
+      const rawLogs = localStorage.getItem('ai_mastery_pomodoro_logs');
+      if (rawLogs) {
+        const parsedLogs = JSON.parse(rawLogs);
+        if (Array.isArray(parsedLogs)) {
+          loggedMinsToday = parsedLogs
+            .filter(
+              (item: any) =>
+                typeof item?.timestamp === 'string' && item.timestamp.startsWith(todayPrefix)
+            )
+            .reduce((sum: number, item: any) => sum + (Number(item?.durationMinutes) || 0), 0);
+        }
+      }
+    } catch {}
+    const activePomodoroMins =
+      pomodoroLiveStatus && !pomodoroLiveStatus.isBreak
+        ? Math.floor(
+            Math.max(0, pomodoroLiveStatus.totalSeconds - pomodoroLiveStatus.remainingSeconds) / 60
+          )
+        : 0;
+    const activeFocusMins = Math.round(focusElapsedSeconds / 60);
+    return Math.max(loggedMinsToday + activePomodoroMins, activeFocusMins);
+  };
+
+  const handleFetchFocusInsights = async (forceOpen = true) => {
+    if (!forceOpen && isInsightsOpen && focusInsightsData) {
+      setIsInsightsOpen(false);
+      return;
+    }
+    setIsInsightsOpen(true);
+    setInsightsLoading(true);
+    setInsightsError(null);
+    try {
+      const todayFocusMinutes = computeTodayFocusMinutes();
+      const res = await fetch('/api/focus/insights', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dayNumber: activeTask.dayNumber,
+          totalScheduleDays: schedule.length,
+          pace,
+          phaseNumber: activeTask.phaseNumber,
+          focusArea: activeTask.focusArea,
+          activeTaskTitle: language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title,
+          learningGoal: activeTask.learningGoal,
+          handsOnTask: activeTask.handsOnTask,
+          isDayCompleted,
+          todayFocusMinutes,
+          plannedDayMinutes: activeTask.durationMins || 120,
+          completedConcepts,
+          completedDaysCount: completedDays.length,
+          scratchpadWordCount: activeDaySavedEntry?.wordCount || 0,
+          language,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to generate Focus Mode insights');
+      }
+      setFocusInsightsData({
+        ...data.insights,
+        modelUsed: data.modelUsed,
+      });
+    } catch (err: any) {
+      setInsightsError(err?.message || 'Unable to generate Focus Mode insights right now.');
+    } finally {
+      setInsightsLoading(false);
+    }
+  };
+
   const handleToggleCurrentDay = () => {
     toggleDay(currentDay);
     if (!isDayCompleted) {
@@ -443,6 +540,25 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               onTestChime={handleTestPomodoroChime}
               language={language}
             />
+            <button
+              type="button"
+              onClick={() => void handleFetchFocusInsights(false)}
+              aria-expanded={isInsightsOpen}
+              disabled={insightsLoading}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isInsightsOpen
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/80'
+              }`}
+              title="Analyze today's progress with Gemini (Time Spent, Key Concepts Learned & Remaining Tasks)"
+            >
+              {insightsLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <BarChart3 className="w-3.5 h-3.5" />
+              )}
+              <span>{insightsLoading ? 'Analyzing...' : 'Insights'}</span>
+            </button>
             <button
               type="button"
               onClick={() => setIsQuickNoteOpen(true)}
@@ -799,6 +915,142 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                     {activeFocusTip.modelUsed && (
                       <span className="font-mono">{activeFocusTip.modelUsed}</span>
                     )}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          )}
+
+          {/* Focus Mode 3-Point Progress Insights Panel (Triggered by Insights button) */}
+          {isFocusMode && isInsightsOpen && (
+            <section
+              aria-label="Focus Mode Progress Insights"
+              className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  <span>
+                    Daily Progress Insights · Day {activeTask.dayNumber}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleFetchFocusInsights(true)}
+                    disabled={insightsLoading}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {insightsLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    )}
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsInsightsOpen(false)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    aria-label="Close Focus Insights"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {insightsLoading ? (
+                <div className="flex items-center gap-2.5 py-3 text-xs text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500 shrink-0" />
+                  <span>
+                    {language === 'hinglish'
+                      ? 'Aaj ka time spent, completed concepts aur remaining tasks Gemini ke saath analyze ho rahe hain...'
+                      : 'Analyzing completed concepts, roadmap phase progress, and session time via Gemini...'}
+                  </span>
+                </div>
+              ) : insightsError ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
+                  <span>{insightsError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleFetchFocusInsights(true)}
+                    className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : focusInsightsData ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      {focusInsightsData.headline}
+                    </h3>
+                    {focusInsightsData.modelUsed && (
+                      <span className="text-[11px] font-mono text-slate-400">
+                        {focusInsightsData.modelUsed}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Point 1: Time Spent */}
+                    <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          01. Time Spent
+                        </span>
+                        <span className="text-xs font-mono font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                          {focusInsightsData.timeSpent.metric}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {focusInsightsData.timeSpent.summary}
+                      </p>
+                    </div>
+
+                    {/* Point 2: Key Concepts Learned */}
+                    <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          02. Key Concepts Learned
+                        </span>
+                        <span className="text-xs font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                          {focusInsightsData.keyConceptsLearned.metric}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {focusInsightsData.keyConceptsLearned.summary}
+                      </p>
+                      {focusInsightsData.keyConceptsLearned.items.length > 0 && (
+                        <ul className="space-y-1 pt-1 text-[11px] text-slate-700 dark:text-slate-300 list-disc list-inside">
+                          {focusInsightsData.keyConceptsLearned.items.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    {/* Point 3: Remaining Tasks */}
+                    <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          03. Remaining Tasks
+                        </span>
+                        <span className="text-xs font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                          {focusInsightsData.remainingTasks.metric}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {focusInsightsData.remainingTasks.summary}
+                      </p>
+                      {focusInsightsData.remainingTasks.items.length > 0 && (
+                        <ul className="space-y-1 pt-1 text-[11px] text-slate-700 dark:text-slate-300 list-disc list-inside">
+                          {focusInsightsData.remainingTasks.items.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 </div>
               ) : null}

@@ -232,6 +232,12 @@ export const API_ENDPOINTS_CATALOG = [
     path: '/api/focus/tip',
     summary: 'Generate an encouraging concept-specific Focus AI study tip for the active day',
     sample: '/api/focus/tip'
+  },
+  {
+    method: 'POST',
+    path: '/api/focus/insights',
+    summary: 'Generate a 3-point Focus Mode progress summary (Time Spent, Key Concepts Learned, Remaining Tasks)',
+    sample: '/api/focus/insights'
   }
 ];
 

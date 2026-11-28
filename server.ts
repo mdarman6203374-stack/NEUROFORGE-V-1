@@ -2737,6 +2737,165 @@ Style: ${langDirective}`;
 });
 
 /**
+ * Focus Mode Daily Progress Insights (/api/focus/insights)
+ */
+app.post('/api/focus/insights', async (req: Request, res: Response) => {
+  try {
+    const {
+      dayNumber = 1,
+      totalScheduleDays = 360,
+      pace = '20-months',
+      phaseNumber = 0,
+      focusArea = 'Concept',
+      activeTaskTitle = '',
+      learningGoal = '',
+      handsOnTask = '',
+      isDayCompleted = false,
+      todayFocusMinutes = 0,
+      plannedDayMinutes = 120,
+      completedConcepts = [],
+      completedDaysCount = 0,
+      scratchpadWordCount = 0,
+      language = 'english',
+    } = req.body || {};
+
+    const completedIds = new Set(
+      Array.isArray(completedConcepts) ? completedConcepts.map(String) : []
+    );
+
+    const allMasteredTitles: string[] = [];
+    const activePhaseMastered: string[] = [];
+    const activePhaseRemaining: string[] = [];
+    let activePhaseTitle = `Phase ${phaseNumber}`;
+    let totalRoadmapConcepts = 0;
+
+    for (const phase of ROADMAP_PHASES) {
+      totalRoadmapConcepts += phase.concepts.length;
+      if (phase.phaseNumber === Number(phaseNumber)) {
+        activePhaseTitle = `Phase ${phase.phaseNumber}: ${phase.title}`;
+      }
+      for (const c of phase.concepts) {
+        if (completedIds.has(c.id)) {
+          allMasteredTitles.push(`${c.title} (P${phase.phaseNumber})`);
+          if (phase.phaseNumber === Number(phaseNumber)) {
+            activePhaseMastered.push(c.title);
+          }
+        } else if (phase.phaseNumber === Number(phaseNumber)) {
+          activePhaseRemaining.push(c.title);
+        }
+      }
+    }
+
+    const langDirective =
+      language === 'hinglish'
+        ? 'Write summaries and bullet items in crisp, motivating Hinglish (technical AI/Python terms in English + intuitive Roman Hindi).'
+        : 'Write crisp, motivating senior engineering coach English.';
+
+    const prompt = `Generate a concise 3-point Daily Focus Insights summary for a learner studying in distraction-free Focus Mode.
+
+Live Telemetry:
+- Active Study Day: Day ${dayNumber} of ${totalScheduleDays} (${pace} track, Status: ${isDayCompleted ? 'Marked Complete' : 'In Progress'})
+- Current Module: ${activePhaseTitle} · Focus Area: ${focusArea}
+- Today's Topic: ${String(activeTaskTitle).slice(0, 220)}
+- Today's Learning Goal: ${String(learningGoal).slice(0, 500)}
+- Today's Hands-on Coding Task: ${String(handsOnTask).slice(0, 400)}
+- Time Spent Today (Pomodoro + Focus session): ${Math.max(0, Math.round(Number(todayFocusMinutes) || 0))} minutes out of ${Math.max(30, Math.round(Number(plannedDayMinutes) || 120))} planned minutes
+- Study Notes Written Today: ${Math.max(0, Math.round(Number(scratchpadWordCount) || 0))} words
+- Overall Completed Days: ${completedDaysCount}
+- Roadmap Mastery: ${completedIds.size} of ${totalRoadmapConcepts} core concepts completed
+
+Completed Concepts (Recent / Active Phase):
+${activePhaseMastered.length > 0 ? activePhaseMastered.map((t) => `- ${t}`).join('\n') : allMasteredTitles.slice(-6).map((t) => `- ${t}`).join('\n') || '- Foundations onboarding'}
+
+Uncompleted Concepts Remaining in ${activePhaseTitle}:
+${activePhaseRemaining.length > 0 ? activePhaseRemaining.slice(0, 5).map((t) => `- ${t}`).join('\n') : '- Active phase concepts complete — ready for capstone / next phase'}
+
+Produce a strictly structured 3-point summary:
+1. headline: Short 5-8 word overall focus session verdict.
+2. timeSpent:
+   - metric: e.g. "${Math.max(0, Math.round(Number(todayFocusMinutes) || 0))}m / ${Math.max(30, Math.round(Number(plannedDayMinutes) || 120))}m"
+   - summary: 1-2 sentences evaluating pacing, Pomodoro/focus effort, and note-taking momentum.
+3. keyConceptsLearned:
+   - metric: e.g. "${completedIds.size}/${totalRoadmapConcepts} Mastered"
+   - summary: 1-2 sentences tying today's topic and completed roadmap concepts together.
+   - items: 2-3 short bullet strings highlighting concrete learned concepts / takeaways.
+4. remainingTasks:
+   - metric: e.g. "${activePhaseRemaining.length} Left in P${phaseNumber}"
+   - summary: 1-2 sentences prioritizing what to finish next in today's session and active phase.
+   - items: 2-3 actionable short tasks (e.g. today's coding drill, retention quiz, or next uncompleted roadmap concept).
+
+Style: ${langDirective}`;
+
+    const { parsed, modelUsed } = await runGeminiJsonWithHighThinking(
+      'You are an AI Engineering Study Coach generating an accurate 3-point daily progress summary (Time Spent, Key Concepts Learned, Remaining Tasks) in JSON.',
+      prompt,
+      {
+        type: Type.OBJECT,
+        properties: {
+          headline: { type: Type.STRING },
+          timeSpent: {
+            type: Type.OBJECT,
+            properties: {
+              metric: { type: Type.STRING },
+              summary: { type: Type.STRING },
+            },
+            required: ['metric', 'summary'],
+          },
+          keyConceptsLearned: {
+            type: Type.OBJECT,
+            properties: {
+              metric: { type: Type.STRING },
+              summary: { type: Type.STRING },
+              items: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['metric', 'summary', 'items'],
+          },
+          remainingTasks: {
+            type: Type.OBJECT,
+            properties: {
+              metric: { type: Type.STRING },
+              summary: { type: Type.STRING },
+              items: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['metric', 'summary', 'items'],
+          },
+        },
+        required: ['headline', 'timeSpent', 'keyConceptsLearned', 'remainingTasks'],
+      }
+    );
+
+    res.json({
+      ok: true,
+      modelUsed,
+      insights: {
+        headline: String(parsed.headline || `Day ${dayNumber} Focus Summary`),
+        timeSpent: {
+          metric: String(parsed.timeSpent?.metric || `${Math.round(Number(todayFocusMinutes) || 0)}m / ${plannedDayMinutes}m`),
+          summary: String(parsed.timeSpent?.summary || ''),
+        },
+        keyConceptsLearned: {
+          metric: String(parsed.keyConceptsLearned?.metric || `${completedIds.size}/${totalRoadmapConcepts}`),
+          summary: String(parsed.keyConceptsLearned?.summary || ''),
+          items: Array.isArray(parsed.keyConceptsLearned?.items)
+            ? parsed.keyConceptsLearned.items.map(String).slice(0, 4)
+            : [],
+        },
+        remainingTasks: {
+          metric: String(parsed.remainingTasks?.metric || `${activePhaseRemaining.length} in P${phaseNumber}`),
+          summary: String(parsed.remainingTasks?.summary || ''),
+          items: Array.isArray(parsed.remainingTasks?.items)
+            ? parsed.remainingTasks.items.map(String).slice(0, 4)
+            : [],
+        },
+      },
+    });
+  } catch (err: any) {
+    console.error('Focus Insights Error:', err);
+    handleGeminiRouteError(res, err, 'Unable to generate Focus Mode insights right now.');
+  }
+});
+
+/**
  * Health check endpoint
  */
 app.get('/api/health', (req: Request, res: Response) => {
