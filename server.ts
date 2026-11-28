@@ -7,6 +7,11 @@ import dotenv from 'dotenv';
 import { GoogleGenAI, LiveServerMessage, Modality, ThinkingLevel, Type } from '@google/genai';
 import { v1Router, API_ENDPOINTS_CATALOG } from './src/api/v1Router';
 import { ROADMAP_PHASES } from './src/data/roadmapData';
+import {
+  ALL_40_TECH_CAREERS,
+  generateCareerRoadmapPhases,
+  getCareerTrackById
+} from './src/data/techCareersCatalog';
 
 dotenv.config();
 
@@ -227,6 +232,7 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
       difficulty: string;
     } | null = null;
     let matchedPhase: { phaseNumber: number; title: string } | null = null;
+    let matchedTrackTitle = 'AI Engineering';
 
     for (const phase of ROADMAP_PHASES) {
       const found = phase.concepts.find((c) => c.id === conceptId);
@@ -234,6 +240,27 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
         matchedConcept = found;
         matchedPhase = { phaseNumber: phase.phaseNumber, title: phase.title };
         break;
+      }
+    }
+
+    if (!matchedConcept || !matchedPhase) {
+      for (const career of ALL_40_TECH_CAREERS) {
+        for (const phase of career.phases) {
+          const found = phase.concepts.find((c) => c.id === conceptId);
+          if (found) {
+            matchedConcept = {
+              id: found.id,
+              title: found.title,
+              description: found.description,
+              hinglishDesc: found.hinglishDesc,
+              difficulty: found.difficulty
+            };
+            matchedPhase = { phaseNumber: phase.phaseNumber, title: phase.title };
+            matchedTrackTitle = career.title;
+            break;
+          }
+        }
+        if (matchedConcept) break;
       }
     }
 
@@ -247,7 +274,8 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
         ? 'Write clear technical questions in English with helpful intuitive explanations (optionally adding brief Hinglish clarity where natural).'
         : 'Write crisp, interview-grade technical questions and explanations in English.';
 
-    const prompt = `Generate a 5-question multiple-choice quiz to test deep understanding of this AI Engineering concept:
+    const prompt = `Generate a 5-question multiple-choice quiz to test deep understanding of this ${matchedTrackTitle} concept:
+- Track: ${matchedTrackTitle}
 - Phase ${matchedPhase.phaseNumber}: ${matchedPhase.title}
 - Concept ID: ${matchedConcept.id}
 - Concept Title: ${matchedConcept.title}
@@ -2668,6 +2696,7 @@ app.post('/api/focus/tip', async (req: Request, res: Response) => {
       handsOnTask = '',
       language = 'english',
       previousTip = '',
+      careerTitle = 'AI Engineering',
     } = req.body || {};
 
     if (!conceptTitle && !learningGoal) {
@@ -2677,7 +2706,7 @@ app.post('/api/focus/tip', async (req: Request, res: Response) => {
 
     const langDirective =
       language === 'hinglish'
-        ? 'Write in warm, motivating Hinglish (keep technical AI/Python terms in English, conversational encouragement in natural Roman Hindi).'
+        ? 'Write in warm, motivating Hinglish (keep technical terms in English, conversational encouragement in natural Roman Hindi).'
         : 'Write in warm, concise, encouraging senior engineering mentor English.';
 
     const avoidRepeat = previousTip
@@ -2687,6 +2716,7 @@ app.post('/api/focus/tip', async (req: Request, res: Response) => {
     const prompt = `The learner just enabled distraction-free "Focus AI" mode for a deep study session.
 
 Current Daily Study Task:
+- Career Track: ${String(careerTitle).slice(0, 100)}
 - Day ${dayNumber} (Phase 0${phaseNumber} · ${focusArea})
 - Concept Title: ${String(conceptTitle).slice(0, 240)}
 - Learning Goal: ${String(learningGoal).slice(0, 600)}
@@ -2701,7 +2731,7 @@ Generate an encouraging, laser-focused study boost strictly tied to this exact c
 Style: ${langDirective}`;
 
     const { parsed, modelUsed } = await runGeminiJsonWithHighThinking(
-      'You are an empathetic Principal AI Engineer coaching a focused student in deep work mode. Return structured JSON only.',
+      'You are an empathetic Principal Engineer & Mentor coaching a focused student in deep work mode. Return structured JSON only.',
       prompt,
       {
         type: Type.OBJECT,
@@ -2757,11 +2787,16 @@ app.post('/api/focus/insights', async (req: Request, res: Response) => {
       completedDaysCount = 0,
       scratchpadWordCount = 0,
       language = 'english',
+      careerId = 'master-ai',
     } = req.body || {};
 
     const completedIds = new Set(
       Array.isArray(completedConcepts) ? completedConcepts.map(String) : []
     );
+
+    const isCustomCareer = typeof careerId === 'string' && careerId !== 'master-ai';
+    const phasesSource = isCustomCareer ? generateCareerRoadmapPhases(careerId) : ROADMAP_PHASES;
+    const careerTrackName = isCustomCareer ? getCareerTrackById(careerId).title : 'AI Engineering Master Plan';
 
     const allMasteredTitles: string[] = [];
     const activePhaseMastered: string[] = [];
@@ -2769,7 +2804,7 @@ app.post('/api/focus/insights', async (req: Request, res: Response) => {
     let activePhaseTitle = `Phase ${phaseNumber}`;
     let totalRoadmapConcepts = 0;
 
-    for (const phase of ROADMAP_PHASES) {
+    for (const phase of phasesSource) {
       totalRoadmapConcepts += phase.concepts.length;
       if (phase.phaseNumber === Number(phaseNumber)) {
         activePhaseTitle = `Phase ${phase.phaseNumber}: ${phase.title}`;
@@ -2788,12 +2823,13 @@ app.post('/api/focus/insights', async (req: Request, res: Response) => {
 
     const langDirective =
       language === 'hinglish'
-        ? 'Write summaries and bullet items in crisp, motivating Hinglish (technical AI/Python terms in English + intuitive Roman Hindi).'
+        ? 'Write summaries and bullet items in crisp, motivating Hinglish (technical terms in English + intuitive Roman Hindi).'
         : 'Write crisp, motivating senior engineering coach English.';
 
     const prompt = `Generate a concise 3-point Daily Focus Insights summary for a learner studying in distraction-free Focus Mode.
 
 Live Telemetry:
+- Career Track: ${careerTrackName}
 - Active Study Day: Day ${dayNumber} of ${totalScheduleDays} (${pace} track, Status: ${isDayCompleted ? 'Marked Complete' : 'In Progress'})
 - Current Module: ${activePhaseTitle} · Focus Area: ${focusArea}
 - Today's Topic: ${String(activeTaskTitle).slice(0, 220)}

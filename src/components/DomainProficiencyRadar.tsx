@@ -10,7 +10,8 @@ import {
 } from 'recharts';
 import { Radar as RadarIcon, TrendingUp, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { ROADMAP_PHASES } from '../data/roadmapData';
-import { Language } from '../types';
+import { getCareerTrackById } from '../data/techCareersCatalog';
+import { CareerTrackCategory, Language } from '../types';
 
 interface DomainProficiencyRadarProps {
   completedConcepts: string[];
@@ -37,74 +38,23 @@ const DOMAIN_CONFIGS: DomainConfig[] = [
   { phaseNumber: 8, shortLabel: 'Frontiers 2028', fullLabel: 'Reasoning Models, SLMs & Multimodal' }
 ];
 
-// Target proficiency profile (0-100) expected for each role track across the 9 domains
+// Target proficiency profile (0-100) expected for each category / specific role track
+const CATEGORY_BENCHMARKS: Record<CareerTrackCategory, Record<number, number>> = {
+  'Software & Web': { 0: 85, 1: 80, 2: 50, 3: 45, 4: 60, 5: 65, 6: 60, 7: 80, 8: 50 },
+  'AI & Data': { 0: 80, 1: 90, 2: 85, 3: 85, 4: 90, 5: 85, 6: 75, 7: 80, 8: 75 },
+  'Cloud, DevOps & Security': { 0: 70, 1: 85, 2: 55, 3: 45, 4: 65, 5: 70, 6: 65, 7: 100, 8: 60 },
+  'Hardware, Quant & Deep Tech': { 0: 95, 1: 90, 2: 75, 3: 80, 4: 60, 5: 45, 6: 50, 7: 70, 8: 75 },
+  'Product, Design & Strategy': { 0: 55, 1: 55, 2: 65, 3: 55, 4: 75, 5: 80, 6: 80, 7: 75, 8: 85 }
+};
+
 const ROLE_BENCHMARKS: Record<string, Record<number, number>> = {
-  'ai-llm-engineer': {
-    0: 65,
-    1: 85,
-    2: 65,
-    3: 70,
-    4: 90,
-    5: 95,
-    6: 80,
-    7: 85,
-    8: 60
-  },
-  'ai-agent-architect': {
-    0: 65,
-    1: 85,
-    2: 60,
-    3: 65,
-    4: 80,
-    5: 90,
-    6: 100,
-    7: 85,
-    8: 75
-  },
-  'mlops-platform-engineer': {
-    0: 60,
-    1: 95,
-    2: 80,
-    3: 65,
-    4: 85,
-    5: 75,
-    6: 65,
-    7: 100,
-    8: 60
-  },
-  'applied-ai-research-engineer': {
-    0: 95,
-    1: 95,
-    2: 85,
-    3: 95,
-    4: 100,
-    5: 70,
-    6: 60,
-    7: 70,
-    8: 90
-  },
-  'computer-vision-multimodal': {
-    0: 85,
-    1: 95,
-    2: 75,
-    3: 100,
-    4: 75,
-    5: 60,
-    6: 55,
-    7: 75,
-    8: 90
-  },
-  'ai-safety-guardrails': {
-    0: 70,
-    1: 75,
-    2: 80,
-    3: 70,
-    4: 85,
-    5: 85,
-    6: 80,
-    7: 100,
-    8: 85
-  }
+  'generative-ai-engineer': { 0: 65, 1: 85, 2: 65, 3: 75, 4: 95, 5: 100, 6: 90, 7: 85, 8: 75 },
+  'ai-ml-engineer': { 0: 90, 1: 95, 2: 95, 3: 95, 4: 90, 5: 75, 6: 65, 7: 80, 8: 80 },
+  'mlops-engineer': { 0: 65, 1: 95, 2: 80, 3: 70, 4: 90, 5: 80, 6: 70, 7: 100, 8: 65 },
+  'computer-vision-engineer': { 0: 85, 1: 95, 2: 75, 3: 100, 4: 75, 5: 60, 6: 55, 7: 75, 8: 90 },
+  'ai-security-engineer': { 0: 70, 1: 75, 2: 75, 3: 65, 4: 85, 5: 90, 6: 85, 7: 100, 8: 85 },
+  'nlp-language-ai-engineer': { 0: 85, 1: 90, 2: 80, 3: 90, 4: 95, 5: 95, 6: 75, 7: 75, 8: 85 },
+  'ai-product-manager': { 0: 55, 1: 60, 2: 70, 3: 65, 4: 85, 5: 90, 6: 90, 7: 85, 8: 90 }
 };
 
 interface ChartDatum {
@@ -131,7 +81,11 @@ export const DomainProficiencyRadar: React.FC<DomainProficiencyRadarProps> = ({
   const completedSet = useMemo(() => new Set(completedConcepts), [completedConcepts]);
 
   const chartData: ChartDatum[] = useMemo(() => {
-    const roleMap = ROLE_BENCHMARKS[selectedRoleId] || ROLE_BENCHMARKS['ai-llm-engineer'];
+    const careerTrack = getCareerTrackById(selectedRoleId);
+    const roleMap =
+      ROLE_BENCHMARKS[careerTrack.id] ||
+      CATEGORY_BENCHMARKS[careerTrack.category] ||
+      CATEGORY_BENCHMARKS['AI & Data'];
 
     return DOMAIN_CONFIGS.map((cfg) => {
       const phase = ROADMAP_PHASES.find((p) => p.phaseNumber === cfg.phaseNumber);

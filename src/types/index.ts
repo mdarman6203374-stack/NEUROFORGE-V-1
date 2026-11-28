@@ -113,8 +113,48 @@ export interface DailyTask {
   quickCheckAnswer: string;
 }
 
+export type CareerTrackCategory =
+  | 'Software & Web'
+  | 'AI & Data'
+  | 'Cloud, DevOps & Security'
+  | 'Hardware, Quant & Deep Tech'
+  | 'Product, Design & Strategy';
+
+export interface CareerConceptNode {
+  id: string;
+  title: string;
+  description: string;
+  hinglishDesc: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  estHours: number;
+  handsOnTask: string;
+  quickCheckQuestion: string;
+  quickCheckAnswer: string;
+}
+
+export interface CareerRoadmapPhase {
+  phaseNumber: number;
+  title: string;
+  hinglishTitle: string;
+  durationWeeks: number;
+  overview: string;
+  concepts: CareerConceptNode[];
+}
+
+export interface CareerYoutubeResource {
+  channelName: string;
+  channelUrl: string;
+  playlistTitle: string;
+  playlistSearchQuery: string;
+  languageTag: 'Hindi / Hinglish' | 'English';
+  phaseMapped: number;
+  whyRecommended: string;
+}
+
 export interface CareerRole {
   id: string;
+  rank?: number;
+  category?: CareerTrackCategory;
   title: string;
   hinglishTitle: string;
   averageSalaryUSD: string;
@@ -129,6 +169,15 @@ export interface CareerRole {
     answer: string;
     hinglishExplanation: string;
   }[];
+  phases?: CareerRoadmapPhase[];
+  youtubePlaylists?: CareerYoutubeResource[];
+}
+
+export interface TechCareerTrack extends CareerRole {
+  rank: number;
+  category: CareerTrackCategory;
+  phases: CareerRoadmapPhase[];
+  youtubePlaylists: CareerYoutubeResource[];
 }
 
 export interface FutureTrend {

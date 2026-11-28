@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Circle,
@@ -10,7 +10,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Code2,
-  Cpu,
   Brain,
   Search,
   BookOpen,
@@ -18,11 +17,19 @@ import {
   X,
   Filter,
   Layers,
-  Sparkle,
   Download,
-  HelpCircle
+  HelpCircle,
+  Compass,
+  Calendar,
+  Youtube
 } from 'lucide-react';
 import { ROADMAP_PHASES } from '../data/roadmapData';
+import {
+  ALL_40_TECH_CAREERS,
+  CAREER_TRACK_CATEGORIES,
+  generateCareerRoadmapPhases,
+  getCareerTrackById
+} from '../data/techCareersCatalog';
 import { ProjectDetails, Language, RoadmapPhase, ConceptItem } from '../types';
 import { LearningProgressDashboard } from './LearningProgressDashboard';
 import { ConceptQuickQuizModal } from './ConceptQuickQuizModal';
@@ -36,6 +43,9 @@ interface RoadmapViewProps {
   onSelectProject: (proj: ProjectDetails) => void;
   language: Language;
   onOpenRagLab?: () => void;
+  selectedCareerId?: string;
+  onSelectCareerId?: (careerId: string) => void;
+  onOpenCareerDailySchedule?: (careerId: string) => void;
 }
 
 const POPULAR_SEARCH_TAGS = [
@@ -57,11 +67,28 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   toggleConcept,
   onSelectProject,
   language,
-  onOpenRagLab
+  onOpenRagLab,
+  selectedCareerId = 'master-ai',
+  onSelectCareerId,
+  onOpenCareerDailySchedule
 }) => {
-  const [selectedPhaseId, setSelectedPhaseId] = useState<string>('phase-0');
+  const isMasterAi = !selectedCareerId || selectedCareerId === 'master-ai';
+
+  const activeCareer = useMemo(
+    () => (isMasterAi ? null : getCareerTrackById(selectedCareerId)),
+    [isMasterAi, selectedCareerId]
+  );
+
+  const activePhases = useMemo(
+    () => (isMasterAi ? ROADMAP_PHASES : generateCareerRoadmapPhases(selectedCareerId)),
+    [isMasterAi, selectedCareerId]
+  );
+
+  const [selectedPhaseId, setSelectedPhaseId] = useState<string>(
+    activePhases[0]?.id || 'phase-0'
+  );
   const [selectedConceptId, setSelectedConceptId] = useState<string>(
-    ROADMAP_PHASES[0]?.concepts[0]?.id || 'p0-1'
+    activePhases[0]?.concepts[0]?.id || 'p0-1'
   );
   const [quizModalConceptId, setQuizModalConceptId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,6 +96,13 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   const [searchViewMode, setSearchViewMode] = useState<'phase' | 'all'>('phase');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [pdfDownloaded, setPdfDownloaded] = useState(false);
+
+  useEffect(() => {
+    setSelectedPhaseId(activePhases[0]?.id || 'phase-0');
+    setSelectedConceptId(activePhases[0]?.concepts[0]?.id || 'p0-1');
+    setSearchQuery('');
+    setShowAllPhaseConcepts(false);
+  }, [selectedCareerId, activePhases]);
 
   const handleDownloadPdf = async () => {
     try {
@@ -89,11 +123,12 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     }
   };
 
-  // Total concepts count across roadmap
-  const allConcepts = ROADMAP_PHASES.flatMap((p) => p.concepts);
+  // Total concepts count across active roadmap
+  const allConcepts = activePhases.flatMap((p) => p.concepts);
   const totalConcepts = allConcepts.length;
-  const completedCount = completedConcepts.length;
+  const completedCount = allConcepts.filter((c) => completedConcepts.includes(c.id)).length;
   const progressPercent = Math.round((completedCount / (totalConcepts || 1)) * 100);
+  const totalWeeks = activePhases.reduce((acc, p) => acc + p.durationWeeks, 0);
 
   const queryLower = searchQuery.trim().toLowerCase();
 
@@ -140,17 +175,17 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   };
 
   // Filtered phases based on search query
-  const filteredPhases = queryLower ? ROADMAP_PHASES.filter(phaseMatchesQuery) : ROADMAP_PHASES;
+  const filteredPhases = queryLower ? activePhases.filter(phaseMatchesQuery) : activePhases;
 
   // Selected phase: either selectedPhaseId if in filteredPhases, or the first filtered phase
   const selectedPhase =
     filteredPhases.find((p) => p.id === selectedPhaseId) ||
     filteredPhases[0] ||
-    ROADMAP_PHASES[0];
+    activePhases[0];
 
   // All matching concepts across entire roadmap
   const allMatchingConcepts = queryLower
-    ? ROADMAP_PHASES.flatMap((p) =>
+    ? activePhases.flatMap((p) =>
         p.concepts.filter(conceptMatchesQuery).map((c) => ({
           ...c,
           phaseId: p.id,
@@ -160,13 +195,13 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
       )
     : [];
 
-  const currentPhaseIndex = ROADMAP_PHASES.findIndex((p) => p.id === selectedPhase?.id);
-  const prevPhase = currentPhaseIndex > 0 ? ROADMAP_PHASES[currentPhaseIndex - 1] : null;
-  const nextPhase = currentPhaseIndex < ROADMAP_PHASES.length - 1 ? ROADMAP_PHASES[currentPhaseIndex + 1] : null;
+  const currentPhaseIndex = activePhases.findIndex((p) => p.id === selectedPhase?.id);
+  const prevPhase = currentPhaseIndex > 0 ? activePhases[currentPhaseIndex - 1] : null;
+  const nextPhase = currentPhaseIndex < activePhases.length - 1 ? activePhases[currentPhaseIndex + 1] : null;
 
   const handleSelectPhase = (phaseId: string) => {
     setSelectedPhaseId(phaseId);
-    const targetPhase = ROADMAP_PHASES.find((p) => p.id === phaseId);
+    const targetPhase = activePhases.find((p) => p.id === phaseId);
     if (targetPhase && targetPhase.concepts.length > 0) {
       setSelectedConceptId(targetPhase.concepts[0].id);
     }
@@ -227,34 +262,86 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Hero Banner with Metric Bar & PDF Download */}
+      {/* Hero Banner with Career Track Switcher, Metric Bar & PDF Download */}
       <div className="relative p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 text-white border border-slate-800 shadow-xl overflow-hidden">
+        {/* Curriculum / Career Switcher Bar */}
+        {onSelectCareerId && (
+          <div className="relative z-10 pb-5 mb-5 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-slate-300">
+              <Compass className="w-4 h-4 text-indigo-400 shrink-0" />
+              <span className="font-semibold text-white">Active Career Roadmap:</span>
+              <span className="text-slate-400 hidden sm:inline">
+                AI Engineering Master + all 40 Tech Careers
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedCareerId}
+                onChange={(e) => onSelectCareerId(e.target.value)}
+                aria-label="Select Tech Career Roadmap"
+                className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-full sm:max-w-xs cursor-pointer"
+              >
+                <option value="master-ai">★ AI Engineering Master Plan (9 Phases)</option>
+                {CAREER_TRACK_CATEGORIES.map((cat) => (
+                  <optgroup key={cat} label={cat}>
+                    {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
+                      <option key={career.id} value={career.id}>
+                        #{String(career.rank).padStart(2, '0')} {career.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+
+              {!isMasterAi && onOpenCareerDailySchedule && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCareerDailySchedule(selectedCareerId)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Open 48-Day Schedule →</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-start justify-between gap-6">
           <div className="max-w-3xl space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-indigo-400">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>AI ENGINEERING MASTERY CURRICULUM</span>
+              <span>
+                {isMasterAi
+                  ? 'AI ENGINEERING MASTERY CURRICULUM'
+                  : `#${String(activeCareer?.rank || 1).padStart(2, '0')} ${activeCareer?.category.toUpperCase()} TRACK`}
+              </span>
               <span aria-hidden="true">·</span>
-              <span>PHASE 0 TO PHASE 8</span>
+              <span>{isMasterAi ? 'PHASE 0 TO PHASE 8' : 'PHASE 01 TO PHASE 04'}</span>
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white text-balance">
-              {language === 'hinglish'
-                ? 'Complete AI Engineering Mastery Roadmap'
-                : 'End-to-End AI Engineering Roadmap'}
+              {isMasterAi
+                ? language === 'hinglish'
+                  ? 'Complete AI Engineering Mastery Roadmap'
+                  : 'End-to-End AI Engineering Roadmap'
+                : `${activeCareer?.title} Roadmap`}
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              {language === 'hinglish'
-                ? 'Math ke pehle principle se lekar 2027 ke Reasoning Models aur Multi-Agent Swarms tak. Har phase mein handpicked Hindi YouTube playlists aur do projects hain: ek resume ke liye aur ek futuristic project jo kisi ne nahi banaya.'
-                : 'From core mathematical principles to 2027 Reasoning Models and Autonomous Agent Swarms. Every phase includes curated Hindi YouTube playlists, an industry resume project, and a visionary future project.'}
+              {isMasterAi
+                ? language === 'hinglish'
+                  ? 'Math ke pehle principle se lekar 2027 ke Reasoning Models aur Multi-Agent Swarms tak. Har phase mein handpicked Hindi YouTube playlists aur do projects hain: ek resume ke liye aur ek futuristic project jo kisi ne nahi banaya.'
+                  : 'From core mathematical principles to 2027 Reasoning Models and Autonomous Agent Swarms. Every phase includes curated Hindi YouTube playlists, an industry resume project, and a visionary future project.'
+                : language === 'hinglish'
+                ? `${activeCareer?.hinglishTitle}: ${activeCareer?.coreResponsibilities[0] || ''} Har phase mein curated YouTube channels/playlists aur 2 hands-on portfolio projects shamil hain.`
+                : `${activeCareer?.coreResponsibilities[0] || activeCareer?.hinglishTitle}. Includes 4 sequential phases, 12 deep competencies, curated YouTube playlists, and interview-ready portfolio builds.`}
             </p>
           </div>
 
           {/* Quick PDF Export Action Card */}
           <div className="shrink-0 flex flex-col items-start lg:items-end gap-2 bg-slate-800/50 p-4 rounded-xl border border-slate-700/60 lg:min-w-[220px]">
             <div className="flex items-center gap-1.5 text-[11px] font-mono text-indigo-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span>A4 Multi-Page Document</span>
             </div>
             <button
@@ -282,7 +369,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               )}
             </button>
             <span className="text-[10px] text-slate-400 text-center lg:text-right w-full">
-              Includes all 9 phases & projects
+              {isMasterAi ? 'Includes all 9 phases & projects' : 'Exports study & progress report'}
             </span>
           </div>
         </div>
@@ -290,42 +377,93 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         {/* Progress Tracker Strip */}
         <div className="pt-4 mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-800/80">
           <div className="flex items-center gap-3">
-            <div className="text-xs font-medium text-slate-400">Overall Mastery:</div>
+            <div className="text-xs font-medium text-slate-400">Track Mastery:</div>
             <div className="w-36 sm:w-48 h-2 bg-slate-800 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <span className="text-xs font-mono font-bold text-emerald-400">{progressPercent}%</span>
+            <span className="text-xs font-mono font-bold tabular-nums text-emerald-400">{progressPercent}%</span>
           </div>
 
           <div className="flex items-center gap-4 text-xs text-slate-400">
             <span>
-              <strong className="text-white font-mono">{completedCount}</strong> of{' '}
-              <strong className="text-white font-mono">{totalConcepts}</strong> Concepts Mastered
+              <strong className="text-white font-mono tabular-nums">{completedCount}</strong> of{' '}
+              <strong className="text-white font-mono tabular-nums">{totalConcepts}</strong> Concepts Mastered
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              <strong className="text-white font-mono">9</strong> Sequential Phases
+              <strong className="text-white font-mono tabular-nums">{activePhases.length}</strong> Sequential Phases
             </span>
           </div>
         </div>
       </div>
 
-      {/* Recharts Learning Progress Dashboard */}
-      <LearningProgressDashboard
-        completedConcepts={completedConcepts}
-        completedDays={completedDays}
-        language={language}
-      />
+      {/* Recharts Learning Progress Dashboard (Master Plan) OR Career Overview Strip (40 Careers) */}
+      {isMasterAi ? (
+        <LearningProgressDashboard
+          completedConcepts={completedConcepts}
+          completedDays={completedDays}
+          language={language}
+        />
+      ) : activeCareer && (
+        <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="space-y-1">
+            <div className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px]">
+              Compensation Benchmark
+            </div>
+            <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+              {activeCareer.averageSalaryINR} · {activeCareer.averageSalaryUSD}
+            </div>
+            <div className="text-slate-500 dark:text-slate-400">
+              Hiring: {activeCareer.topHiringSectors.slice(0, 3).join(', ')}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px]">
+              Core Role Stack
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activeCareer.requiredSkills.slice(0, 6).map((sk) => (
+                <span
+                  key={sk}
+                  className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[11px]"
+                >
+                  {sk}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px]">
+              Top YouTube Channels for Track
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activeCareer.youtubePlaylists.map((yt, i) => (
+                <a
+                  key={i}
+                  href={yt.channelUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 font-semibold hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
+                >
+                  <Youtube className="w-3 h-3" />
+                  <span>{yt.channelName}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Interactive Clickable Chronological Sequence Stepper Bar */}
       <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
+            <span className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">
               Chronological Sequence Pathway
             </span>
             <span className="text-slate-400">· Click any stage to jump</span>
@@ -343,8 +481,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               <span>Prev</span>
             </button>
 
-            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-xs">
-              Phase 0{selectedPhase.phaseNumber} of 08
+            <span className="font-mono font-bold tabular-nums text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-xs">
+              {isMasterAi ? `Phase 0${selectedPhase.phaseNumber} of 08` : `Phase 0${selectedPhase.phaseNumber} of 04`}
             </span>
 
             <button
@@ -361,22 +499,24 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
         {/* Horizontal interactive clickable stages */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1.5 no-scrollbar">
-          {ROADMAP_PHASES.map((phase, idx) => {
+          {activePhases.map((phase, idx) => {
             const isSelected = phase.id === selectedPhase.id;
             const phaseConcepts = phase.concepts.map((c) => c.id);
             const isPhaseComplete =
               phaseConcepts.every((id) => completedConcepts.includes(id)) && phaseConcepts.length > 0;
-            const shortTitles = [
-              'Math Foundations',
-              'PyTorch & CUDA',
-              'Classical ML',
-              'Deep Learning',
-              'LLMs & LoRA',
-              'Advanced RAG',
-              'AI Agents',
-              'LLMOps & Safety',
-              'Future 2027+'
-            ];
+            const shortTitles = isMasterAi
+              ? [
+                  'Math Foundations',
+                  'PyTorch & CUDA',
+                  'Classical ML',
+                  'Deep Learning',
+                  'LLMs & LoRA',
+                  'Advanced RAG',
+                  'AI Agents',
+                  'LLMOps & Safety',
+                  'Future 2027+'
+                ]
+              : activePhases.map((p) => p.title);
 
             return (
               <button
@@ -421,7 +561,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 setSearchQuery(e.target.value);
                 setShowAllPhaseConcepts(false);
               }}
-              placeholder="Search concepts & technologies (e.g. Transformers, LoRA, GraphRAG, PyTorch, MCTS, CUDA)..."
+              placeholder={
+                isMasterAi
+                  ? 'Search concepts & technologies (e.g. Transformers, LoRA, GraphRAG, PyTorch, MCTS, CUDA)...'
+                  : `Search ${activeCareer?.title} concepts, skills, or playlists...`
+              }
               className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium"
             />
             {searchQuery && (
@@ -450,9 +594,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 <span>{filteredPhases.length === 1 ? 'phase' : 'phases'}</span>
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1">
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1 tabular-nums">
                 <Clock className="w-4 h-4 text-slate-400" />
-                <span>33 Weeks · 9 Sequential Phases</span>
+                <span>{totalWeeks} Weeks · {activePhases.length} Sequential Phases</span>
               </div>
             )}
           </div>
@@ -464,7 +608,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             <Filter className="w-3 h-3 text-slate-400" />
             Popular:
           </span>
-          {POPULAR_SEARCH_TAGS.map((tag) => {
+          {(isMasterAi ? POPULAR_SEARCH_TAGS : (activeCareer?.requiredSkills || []).slice(0, 8)).map((tag) => {
             const isActive = searchQuery.toLowerCase() === tag.toLowerCase();
             return (
               <button
@@ -681,13 +825,15 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               <button
                 onClick={() => {
                   setSearchQuery('');
-                  handleSelectPhase('phase-0');
+                  handleSelectPhase(activePhases[0]?.id || 'phase-0');
                 }}
                 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer flex items-center gap-1.5"
-                title="Click to view from Phase 0"
+                title="Click to jump to the first phase"
               >
                 <span>Chronological Sequence</span>
-                <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 lowercase">(0 to 8)</span>
+                <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 lowercase">
+                  {isMasterAi ? '(0 to 8)' : '(1 to 4)'}
+                </span>
               </button>
 
               <span className="text-[11px] font-mono text-slate-400">
@@ -993,12 +1139,16 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               })()}
             </div>
 
-            {/* Curated Hindi YouTube Playlists */}
+            {/* Curated YouTube Channels & Playlists */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-red-500" />
-                <span>Recommended Hindi YouTube Playlists</span>
+                <span>
+                  {isMasterAi
+                    ? 'Recommended Hindi YouTube Playlists'
+                    : 'Recommended YouTube Channels & Playlists'}
+                </span>
               </h3>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 Curated specifically for Phase 0{selectedPhase.phaseNumber}
@@ -1174,8 +1324,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               <div />
             )}
 
-            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              Phase 0{selectedPhase.phaseNumber} of 08
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+              {isMasterAi ? `Phase 0${selectedPhase.phaseNumber} of 08` : `Phase 0${selectedPhase.phaseNumber} of 04`}
             </span>
 
             {nextPhase ? (

@@ -7,6 +7,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { Language, SchedulePace } from '../types';
+import { getCareerTrackById } from '../data/techCareersCatalog';
 
 interface ScheduleQuickTabsProps {
   activeTab: string;
@@ -16,6 +17,7 @@ interface ScheduleQuickTabsProps {
   completedDaysCount: number;
   completedConceptsCount: number;
   totalConceptsCount: number;
+  selectedCareerId?: string;
 }
 
 export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
@@ -25,8 +27,12 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
   pace,
   completedDaysCount,
   completedConceptsCount,
-  totalConceptsCount
+  totalConceptsCount,
+  selectedCareerId = 'master-ai'
 }) => {
+  const isMasterAi = !selectedCareerId || selectedCareerId === 'master-ai';
+  const activeCareer = isMasterAi ? null : getCareerTrackById(selectedCareerId);
+
   const paceLabel =
     pace === '12-months'
       ? '12-Month Plan'
@@ -48,21 +54,29 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
       step: '02',
       id: 'roadmap',
       label: 'Roadmap',
-      sublabel: 'Phase 0–8',
+      sublabel: isMasterAi ? 'Phase 0–8' : 'Phase 1–4',
       icon: Map
     },
     {
       step: '03',
       id: 'daily-planner',
       label: 'Daily Planner',
-      sublabel: language === 'hinglish' ? 'Aaj ka Target' : 'Daily Block',
+      sublabel: isMasterAi
+        ? language === 'hinglish'
+          ? 'Aaj ka Target'
+          : 'Daily Block'
+        : '48-Day Plan',
       icon: CalendarCheck2
     },
     {
       step: '04',
       id: 'hindi-playlists',
-      label: 'YouTube Playlist',
-      sublabel: language === 'hinglish' ? 'Video Lectures' : 'Playlists',
+      label: 'YouTube Playlists',
+      sublabel: isMasterAi
+        ? language === 'hinglish'
+          ? 'Video Lectures'
+          : 'Playlists'
+        : 'Career Picks',
       icon: Youtube
     }
   ];
@@ -73,7 +87,7 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
       className="bg-slate-50/95 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-800/90 transition-colors duration-200"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3">
-        {/* Compact Serialwise Schedule Tabs */}
+        {/* Compact Serialwise Schedule Tabs (Master Plan stays separate outside Menu) */}
         <div
           role="tablist"
           aria-label="Study schedule steps"
@@ -143,7 +157,9 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
 
         {/* Right Side Schedule Context Summary */}
         <div className="hidden lg:flex items-center gap-3 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
-          <span>{paceLabel}</span>
+          <span className="truncate max-w-[180px]" title={activeCareer ? activeCareer.title : paceLabel}>
+            {activeCareer ? `#${String(activeCareer.rank).padStart(2, '0')} ${activeCareer.title}` : paceLabel}
+          </span>
           <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
           <span>
             {completedConceptsCount}/{totalConceptsCount} concepts

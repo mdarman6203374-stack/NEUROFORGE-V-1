@@ -43,6 +43,7 @@ import {
   fireMilestoneConfetti
 } from './data/streakData';
 import { ROADMAP_PHASES } from './data/roadmapData';
+import { generateCareerRoadmapPhases } from './data/techCareersCatalog';
 import { generateDailySchedule } from './data/dailyScheduleData';
 import { sendGentleStudyNotification } from './utils/studyNotifications';
 import { generateProgressAndNotesPdf } from './utils/pdfGenerator';
@@ -87,6 +88,23 @@ export default function App() {
       return saved ? JSON.parse(saved) : [1, 2, 3];
     } catch {
       return [1, 2, 3];
+    }
+  });
+
+  const [selectedCareerId, setSelectedCareerId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('tensorplay_selected_career_v1') || 'master-ai';
+    } catch {
+      return 'master-ai';
+    }
+  });
+
+  const [careerCompletedDays, setCareerCompletedDays] = useState<Record<string, number[]>>(() => {
+    try {
+      const saved = localStorage.getItem('tensorplay_career_days_v1');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
     }
   });
 
@@ -198,6 +216,18 @@ export default function App() {
       localStorage.setItem('ai_mastery_streak_state', JSON.stringify(streakState));
     } catch {}
   }, [streakState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tensorplay_selected_career_v1', selectedCareerId);
+    } catch {}
+  }, [selectedCareerId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tensorplay_career_days_v1', JSON.stringify(careerCompletedDays));
+    } catch {}
+  }, [careerCompletedDays]);
 
   // Background ticker checking every 20s if Daily Study Reminder should fire via Notification API
   useEffect(() => {
@@ -476,6 +506,59 @@ export default function App() {
     }
   };
 
+  const activeCompletedDays =
+    selectedCareerId === 'master-ai'
+      ? completedDays
+      : careerCompletedDays[selectedCareerId] || [];
+
+  const toggleActiveDay = (day: number) => {
+    if (selectedCareerId === 'master-ai') {
+      toggleDay(day);
+      return;
+    }
+
+    const current = careerCompletedDays[selectedCareerId] || [];
+    const isCompleting = !current.includes(day);
+    const updated = isCompleting ? [...current, day] : current.filter((d) => d !== day);
+
+    setCareerCompletedDays((prev) => ({
+      ...prev,
+      [selectedCareerId]: updated
+    }));
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (isCompleting) {
+      const newStreak = streakState.currentStreak + 1;
+      const newLongest = Math.max(streakState.longestStreak, newStreak);
+      setStreakState((prev) => ({
+        ...prev,
+        currentStreak: newStreak,
+        longestStreak: newLongest,
+        lastCompletedDate: todayStr,
+        historyDates: Array.from(new Set([...prev.historyDates, todayStr]))
+      }));
+      checkAndTriggerMilestone(newStreak);
+    } else {
+      const newStreak = Math.max(0, streakState.currentStreak - 1);
+      setStreakState((prev) => ({
+        ...prev,
+        currentStreak: newStreak
+      }));
+    }
+  };
+
+  const handleOpenCareerView = (
+    careerId: string,
+    targetTab: 'roadmap' | 'daily-planner' | 'hindi-playlists'
+  ) => {
+    setSelectedCareerId(careerId);
+    if (targetTab === 'daily-planner') {
+      setSelectedPlannerDay(1);
+    }
+    setActiveTab(targetTab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const todayStr = new Date().toISOString().split('T')[0];
   const isTodayCompleted =
     streakState.historyDates.includes(todayStr) ||
@@ -548,34 +631,47 @@ export default function App() {
       )}
 
       {/* Top Navigation Header + Separate 4-Step Roadmap Workflow Tabs (Hidden in Focus Mode) */}
-      {!focusSessionActive && (
-        <div className="relative z-40">
-          <Header
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            language={language}
-            setLanguage={setLanguage}
-            darkMode={darkMode}
-            setDarkMode={setDarkMode}
-            onOpenExport={() => setIsExportModalOpen(true)}
-            onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
-            onOpenApiDocs={() => setIsApiDocsOpen(true)}
-            streakState={streakState}
-            onToggleTodayGoal={handleToggleTodayGoal}
-            isTodayCompleted={isTodayCompleted}
-            onTriggerMilestoneCelebration={(milestone) => setActiveMilestoneCelebration(milestone)}
-          />
-          <ScheduleQuickTabs
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            language={language}
-            pace={pace}
-            completedDaysCount={completedDays.length}
-            completedConceptsCount={completedConcepts.length}
-            totalConceptsCount={totalConceptsCount}
-          />
-        </div>
-      )}
+      {!focusSessionActive && (() => {
+        const quickTabConcepts =
+          selectedCareerId === 'master-ai'
+            ? ROADMAP_PHASES.flatMap((p) => p.concepts)
+            : generateCareerRoadmapPhases(selectedCareerId).flatMap((p) => p.concepts);
+        const quickTabDoneConcepts = quickTabConcepts.filter((c) =>
+          completedConcepts.includes(c.id)
+        ).length;
+
+        return (
+          <div className="relative z-40">
+            <Header
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              language={language}
+              setLanguage={setLanguage}
+              darkMode={darkMode}
+              setDarkMode={setDarkMode}
+              onOpenExport={() => setIsExportModalOpen(true)}
+              onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
+              onOpenApiDocs={() => setIsApiDocsOpen(true)}
+              streakState={streakState}
+              onToggleTodayGoal={handleToggleTodayGoal}
+              isTodayCompleted={isTodayCompleted}
+              onTriggerMilestoneCelebration={(milestone) => setActiveMilestoneCelebration(milestone)}
+              selectedCareerId={selectedCareerId}
+              onSelectCareerId={setSelectedCareerId}
+            />
+            <ScheduleQuickTabs
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              language={language}
+              pace={pace}
+              completedDaysCount={activeCompletedDays.length}
+              completedConceptsCount={quickTabDoneConcepts}
+              totalConceptsCount={quickTabConcepts.length}
+              selectedCareerId={selectedCareerId}
+            />
+          </div>
+        );
+      })()}
 
       {/* Main Container */}
       <main
@@ -588,10 +684,13 @@ export default function App() {
         {activeTab === 'roadmap' && (
           <RoadmapView
             completedConcepts={completedConcepts}
-            completedDays={completedDays}
+            completedDays={activeCompletedDays}
             toggleConcept={toggleConcept}
             onSelectProject={setSelectedProject}
             language={language}
+            selectedCareerId={selectedCareerId}
+            onSelectCareerId={setSelectedCareerId}
+            onOpenCareerDailySchedule={(careerId) => handleOpenCareerView(careerId, 'daily-planner')}
             onOpenRagLab={() => {
               setCodeLabSubTab('rag');
               setActiveTab('code-rag-lab');
@@ -609,6 +708,7 @@ export default function App() {
               if (targetPace) {
                 setPace(targetPace);
               }
+              setSelectedCareerId('master-ai');
               setSelectedPlannerDay(dayNumber);
               setActiveTab('daily-planner');
             }}
@@ -619,8 +719,8 @@ export default function App() {
           <DailySchedulerView
             pace={pace}
             setPace={setPace}
-            completedDays={completedDays}
-            toggleDay={toggleDay}
+            completedDays={activeCompletedDays}
+            toggleDay={toggleActiveDay}
             language={language}
             initialDay={selectedPlannerDay}
             reminderConfig={reminderConfig}
@@ -629,6 +729,9 @@ export default function App() {
             isFocusMode={isFocusMode}
             onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
             completedConcepts={completedConcepts}
+            selectedCareerId={selectedCareerId}
+            onSelectCareerId={setSelectedCareerId}
+            onOpenCareerRoadmap={(careerId) => handleOpenCareerView(careerId, 'roadmap')}
             onNavigateMemoryLab={(subTab) => {
               setMemoryLabSubTab(subTab || 'srs');
               setActiveTab('memory-lab');
@@ -647,7 +750,7 @@ export default function App() {
               generateProgressAndNotesPdf({
                 pace,
                 completedConcepts,
-                completedDays,
+                completedDays: activeCompletedDays,
                 language,
                 streakState,
                 userEmail: user?.email || null
@@ -713,7 +816,12 @@ export default function App() {
         )}
 
         {activeTab === 'hindi-playlists' && (
-          <HindiChannelsView language={language} />
+          <HindiChannelsView
+            language={language}
+            selectedCareerId={selectedCareerId}
+            onSelectCareerId={setSelectedCareerId}
+            onOpenCareerView={(careerId, targetTab) => handleOpenCareerView(careerId, targetTab)}
+          />
         )}
 
         {activeTab === 'future-projects' && (
@@ -741,6 +849,9 @@ export default function App() {
             pace={pace}
             streakState={streakState}
             userEmail={user?.email || null}
+            selectedCareerId={selectedCareerId}
+            onSelectCareerId={setSelectedCareerId}
+            onOpenCareerView={handleOpenCareerView}
           />
         )}
 
@@ -753,6 +864,9 @@ export default function App() {
             streakState={streakState}
             userEmail={user?.email || null}
             initialCareerTab="career-kit"
+            selectedCareerId={selectedCareerId}
+            onSelectCareerId={setSelectedCareerId}
+            onOpenCareerView={handleOpenCareerView}
           />
         )}
 

@@ -27,7 +27,6 @@ import {
   Briefcase,
   Cpu,
   ChevronRight,
-  FileCheck2,
   Database,
   BookOpen,
   FileSpreadsheet,
@@ -42,6 +41,7 @@ import { Language, StreakMilestone, StreakState } from '../types';
 import { StreakTracker } from './StreakTracker';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../firebase/authContext';
+import { ALL_40_TECH_CAREERS, CAREER_TRACK_CATEGORIES } from '../data/techCareersCatalog';
 
 interface HeaderProps {
   activeTab: string;
@@ -57,6 +57,8 @@ interface HeaderProps {
   onToggleTodayGoal: () => void;
   isTodayCompleted: boolean;
   onTriggerMilestoneCelebration: (milestone: StreakMilestone) => void;
+  selectedCareerId?: string;
+  onSelectCareerId?: (careerId: string) => void;
 }
 
 interface NavItemDef {
@@ -70,18 +72,10 @@ interface NavItemDef {
 
 const NAV_ITEMS: NavItemDef[] = [
   {
-    id: 'twenty-month-plan',
-    label: 'Master Plan',
-    desc: '20-Month structured AI engineering timeline',
-    hinglishDesc: '20-month step-by-step roadmap & schedule',
-    group: 'Study Plan',
-    icon: CalendarRange,
-  },
-  {
     id: 'roadmap',
     label: 'Roadmap',
-    desc: '9 core phases & 36 interactive concept checklists',
-    hinglishDesc: 'Phases 0–8 concepts & progress tracker',
+    desc: 'Interactive concept checklists & phase milestones',
+    hinglishDesc: 'Phase-wise concepts & progress tracker',
     group: 'Study Plan',
     icon: Map,
   },
@@ -223,19 +217,11 @@ const NAV_ITEMS: NavItemDef[] = [
   },
   {
     id: 'careers',
-    label: 'Careers & Jobs',
-    desc: 'Domain radar, portfolio builder & mock interviews',
-    hinglishDesc: 'Skill radar, resume builder & mock interview',
+    label: '40 Tech Careers',
+    desc: 'All 40 tech careers, skill radar, Career Kit & mock interviews',
+    hinglishDesc: 'All 40 tech careers — roadmaps, YouTube playlists & Career Kit',
     group: 'Projects & Career',
     icon: Briefcase,
-  },
-  {
-    id: 'career-kit',
-    label: 'Career Kit',
-    desc: '1-click ATS Resume, LinkedIn & GitHub README generator',
-    hinglishDesc: '1-click Resume, LinkedIn bio & GitHub README',
-    group: 'Projects & Career',
-    icon: FileCheck2,
   },
   {
     id: 'future-outlook',
@@ -292,6 +278,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTodayGoal,
   isTodayCompleted,
   onTriggerMilestoneCelebration,
+  selectedCareerId = 'master-ai',
+  onSelectCareerId,
 }) => {
   const {
     user,
@@ -305,7 +293,20 @@ export const Header: React.FC<HeaderProps> = ({
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const headerRef = useRef<HTMLElement | null>(null);
 
-  const activeNavItem = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0];
+  const activeNavItem =
+    NAV_ITEMS.find((item) => item.id === activeTab) ||
+    (activeTab === 'twenty-month-plan'
+      ? {
+          id: 'twenty-month-plan',
+          label: 'Master Plan',
+          desc: '20-Month Master Plan',
+          hinglishDesc: '20-Month Master Plan',
+          group: 'Study Plan' as const,
+          icon: CalendarRange,
+        }
+      : activeTab === 'career-kit'
+      ? NAV_ITEMS.find((item) => item.id === 'careers') || NAV_ITEMS[0]
+      : NAV_ITEMS[0]);
   const ActiveIcon = activeNavItem.icon;
 
   // Close 3-lines menu on Escape or click outside
@@ -339,16 +340,16 @@ export const Header: React.FC<HeaderProps> = ({
       className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
-        {/* Zone 1: 3-Lines Menu Trigger + Interactive Brand Wordmark + Current Page Indicator */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+        {/* Zone 1 & 2: 3-Lines Menu + Brand Wordmark + Global Career Filter Dropdown */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
             aria-expanded={isMenuOpen}
             aria-controls="main-nav-drawer"
             aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            title="Open all sections (Master Plan, Roadmap, Daily Planner, Peer Lounge & more)"
-            className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border transition-all cursor-pointer shrink-0 ${
+            title="Open all sections (40 Tech Careers, Roadmap, Daily Planner, Labs & Books)"
+            className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               isMenuOpen
                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                 : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700'
@@ -360,44 +361,58 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             type="button"
-            onClick={() => handleSelectNav('roadmap')}
-            className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer group min-w-0"
-            title="TensorPlay AI — Interactive AI Engineering Playground"
+            onClick={() => handleSelectNav('twenty-month-plan')}
+            className="flex items-center gap-2 text-left cursor-pointer group shrink-0"
+            title="TensorPlay AI — Interactive Engineering & Career Playground"
           >
-            <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/25 group-hover:scale-105 group-hover:rotate-3 transition-all duration-200 shrink-0">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-200 group-hover:text-white transition-colors" />
-              <span
-                aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5"
-              >
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 border border-white dark:border-slate-900" />
-              </span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-200 shrink-0">
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-100 group-hover:text-white transition-colors" />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
-                  Tensor
-                  <span className="bg-gradient-to-r from-cyan-500 via-indigo-500 to-violet-500 dark:from-cyan-400 dark:via-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
-                    Play
-                  </span>
-                  <span className="ml-1 text-indigo-600 dark:text-indigo-400">AI</span>
-                </span>
-                <span className="hidden xl:inline-block text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 shrink-0">
-                  LIVE LAB
-                </span>
-              </div>
-              <span className="hidden md:block text-[10px] text-slate-500 dark:text-slate-400 font-medium -mt-0.5 truncate">
-                Simulate · Debug · Ship AI
+            <span className="text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+              Tensor
+              <span className="bg-gradient-to-r from-cyan-500 via-indigo-500 to-violet-500 dark:from-cyan-400 dark:via-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
+                Play
               </span>
-            </div>
+              <span className="ml-1 text-indigo-600 dark:text-indigo-400">AI</span>
+            </span>
           </button>
 
-          {/* Active Section Indicator (shown cleanly on wide screens) */}
+          {/* Global Career Curriculum Filter Dropdown */}
+          {onSelectCareerId && (
+            <div className="hidden sm:flex items-center min-w-0 max-w-[235px] shrink">
+              <label htmlFor="global-career-filter" className="sr-only">
+                Global Career Curriculum Filter
+              </label>
+              <div className="relative flex items-center w-full">
+                <Compass className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 absolute left-2.5 pointer-events-none shrink-0" />
+                <select
+                  id="global-career-filter"
+                  value={selectedCareerId}
+                  onChange={(e) => onSelectCareerId(e.target.value)}
+                  aria-label="Global career filter for Roadmap, Daily Planner, and YouTube Playlists"
+                  title="Switch global career curriculum across Roadmap, Daily Planner & YouTube Playlists"
+                  className="w-full h-9 pl-8 pr-6 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate cursor-pointer transition-colors"
+                >
+                  <option value="master-ai">AI Engineering Master Plan</option>
+                  {CAREER_TRACK_CATEGORIES.map((cat) => (
+                    <optgroup key={cat} label={cat}>
+                      {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
+                        <option key={career.id} value={career.id}>
+                          #{String(career.rank).padStart(2, '0')} {career.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Active Section Indicator (shown cleanly on ultra-wide viewports) */}
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
-            className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/70 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors cursor-pointer truncate max-w-[180px] shrink-0"
+            className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/70 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors cursor-pointer truncate max-w-[165px] shrink-0 whitespace-nowrap"
             title="Switch section"
           >
             <ActiveIcon className="w-3.5 h-3.5 shrink-0" />
@@ -620,29 +635,62 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Compact Utility Controls Strip for narrow mobile viewports */}
-            <div className="sm:hidden pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setLanguage(language === 'hinglish' ? 'english' : 'hinglish')}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer"
-              >
-                <Languages className="w-3.5 h-3.5 text-indigo-500" />
-                <span className="font-mono">{language === 'hinglish' ? 'Hinglish' : 'English'}</span>
-              </button>
+            <div className="sm:hidden pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+              {onSelectCareerId && (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="mobile-career-filter"
+                    className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400"
+                  >
+                    Global Career Filter
+                  </label>
+                  <select
+                    id="mobile-career-filter"
+                    value={selectedCareerId}
+                    onChange={(e) => {
+                      onSelectCareerId(e.target.value);
+                      setIsMenuOpen(false);
+                    }}
+                    className="w-full h-9 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                  >
+                    <option value="master-ai">AI Engineering Master Plan</option>
+                    {CAREER_TRACK_CATEGORIES.map((cat) => (
+                      <optgroup key={cat} label={cat}>
+                        {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
+                          <option key={career.id} value={career.id}>
+                            #{String(career.rank).padStart(2, '0')} {career.title}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-              {onOpenApiDocs && (
+              <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    onOpenApiDocs();
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer"
+                  onClick={() => setLanguage(language === 'hinglish' ? 'english' : 'hinglish')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer"
                 >
-                  <Terminal className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>REST API</span>
+                  <Languages className="w-3.5 h-3.5 text-indigo-500" />
+                  <span className="font-mono">{language === 'hinglish' ? 'Hinglish' : 'English'}</span>
                 </button>
-              )}
+
+                {onOpenApiDocs && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onOpenApiDocs();
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer"
+                  >
+                    <Terminal className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>REST API</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

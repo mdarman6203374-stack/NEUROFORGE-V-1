@@ -26,7 +26,8 @@ import {
   NotebookPen,
   X,
   Loader2,
-  Lightbulb
+  Lightbulb,
+  Compass
 } from 'lucide-react';
 import { SchedulePace, Language, DailyTask, StudyReminderConfig } from '../types';
 import {
@@ -34,6 +35,12 @@ import {
   SavedScratchpadEntry
 } from '../utils/pdfGenerator';
 import { generateDailySchedule } from '../data/dailyScheduleData';
+import {
+  ALL_40_TECH_CAREERS,
+  CAREER_TRACK_CATEGORIES,
+  generateCareerDailySchedule,
+  getCareerTrackById
+} from '../data/techCareersCatalog';
 import {
   PomodoroTimer,
   PomodoroStartRequest,
@@ -80,6 +87,9 @@ interface DailySchedulerViewProps {
   onNavigateMemoryLab?: (subTab?: 'srs' | 'feynman') => void;
   onOpenCodeLab?: (subTab?: 'python' | 'rag' | 'bugs') => void;
   onOpenPeerLounge?: () => void;
+  selectedCareerId?: string;
+  onSelectCareerId?: (careerId: string) => void;
+  onOpenCareerRoadmap?: (careerId: string) => void;
 }
 
 const WEEKDAYS = [
@@ -117,9 +127,26 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   completedConcepts = ['p0-1', 'p0-2'],
   onNavigateMemoryLab,
   onOpenCodeLab,
-  onOpenPeerLounge
+  onOpenPeerLounge,
+  selectedCareerId = 'master-ai',
+  onSelectCareerId,
+  onOpenCareerRoadmap
 }) => {
-  const [schedule, setSchedule] = useState<DailyTask[]>(() => generateDailySchedule(pace));
+  const isMasterAi = !selectedCareerId || selectedCareerId === 'master-ai';
+  const activeCareer = React.useMemo(
+    () => (isMasterAi ? null : getCareerTrackById(selectedCareerId)),
+    [isMasterAi, selectedCareerId]
+  );
+
+  const buildSchedule = (careerKey: string, targetPace: SchedulePace): DailyTask[] =>
+    careerKey === 'master-ai'
+      ? generateDailySchedule(targetPace)
+      : generateCareerDailySchedule(careerKey, targetPace);
+
+  const [schedule, setSchedule] = useState<DailyTask[]>(() =>
+    buildSchedule(selectedCareerId || 'master-ai', pace)
+  );
+  const prevCareerIdRef = React.useRef<string>(selectedCareerId || 'master-ai');
   const [currentDay, setCurrentDay] = useState<number>(initialDay || 1);
   const [showAnswer, setShowAnswer] = useState<boolean>(false);
   const [notifPermission, setNotifPermission] = useState<BrowserNotificationPermission>(() =>
@@ -264,23 +291,28 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     }
   }, [initialDay]);
 
-  // Update schedule when pace changes
+  // Update schedule when pace or selected career changes
   useEffect(() => {
-    const newSchedule = generateDailySchedule(pace);
+    const careerKey = selectedCareerId || 'master-ai';
+    const newSchedule = buildSchedule(careerKey, pace);
     setSchedule(newSchedule);
-    if (currentDay > newSchedule.length) {
+    if (prevCareerIdRef.current !== careerKey) {
+      prevCareerIdRef.current = careerKey;
+      setCurrentDay(1);
+      setShowAnswer(false);
+    } else if (currentDay > newSchedule.length) {
       setCurrentDay(1);
     }
-  }, [pace]);
+  }, [pace, selectedCareerId]);
 
   const activeTask = schedule.find((t) => t.dayNumber === currentDay) || schedule[0];
   const isDayCompleted = completedDays.includes(currentDay);
   const activeDaySavedEntry = savedDaysList.find((entry) => entry.dayNumber === activeTask.dayNumber);
-  const activeFocusTipKey = `${activeTask.dayNumber}:${language}`;
+  const activeFocusTipKey = `${selectedCareerId || 'master-ai'}:${activeTask.dayNumber}:${language}`;
   const activeFocusTip = focusAiTipMap[activeFocusTipKey] || null;
 
   const fetchFocusAiTip = async (forceRefresh = false) => {
-    const key = `${activeTask.dayNumber}:${language}`;
+    const key = `${selectedCareerId || 'master-ai'}:${activeTask.dayNumber}:${language}`;
     if (!forceRefresh && focusAiTipMap[key]) return;
 
     setFocusTipLoading(true);
@@ -297,6 +329,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
           learningGoal: activeTask.learningGoal,
           handsOnTask: activeTask.handsOnTask,
           language,
+          careerTitle: activeCareer ? activeCareer.title : 'AI Engineering Master Plan',
           previousTip: forceRefresh ? focusAiTipMap[key]?.conceptTip || '' : '',
         }),
       });
@@ -382,6 +415,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
           completedDaysCount: completedDays.length,
           scratchpadWordCount: activeDaySavedEntry?.wordCount || 0,
           language,
+          careerId: selectedCareerId || 'master-ai',
         }),
       });
       const data = await res.json();
@@ -520,6 +554,14 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               <span>Focus AI</span>
             </span>
             <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
+              {activeCareer && (
+                <>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {activeCareer.title}
+                  </span>
+                  <span aria-hidden="true" className="mx-2 text-slate-400">·</span>
+                </>
+              )}
               <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                 DAY {activeTask.dayNumber}/{schedule.length}
               </span>
@@ -589,14 +631,60 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
           </div>
         </div>
       ) : (
-        /* Top Banner: Pace Selector (20/16/14/12/6/3 Months) & Streak Statistics */
+        /* Top Banner: Career Track Selector + Pace Selector (20/16/14/12/6/3 Months) & Streak Statistics */
         <div className="p-6 sm:p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          {/* Career Track Schedule Selector */}
+          {onSelectCareerId && (
+            <div className="pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <Compass className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span className="font-semibold text-slate-900 dark:text-white">Active Career Schedule:</span>
+                <span className="hidden sm:inline text-slate-500 dark:text-slate-400">
+                  Switch across AI Engineering Master & all 40 Tech Careers
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedCareerId}
+                  onChange={(e) => onSelectCareerId(e.target.value)}
+                  aria-label="Select Tech Career Daily Schedule"
+                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-full sm:max-w-xs cursor-pointer"
+                >
+                  <option value="master-ai">★ AI Engineering Master Plan (Full Multi-Month)</option>
+                  {CAREER_TRACK_CATEGORIES.map((cat) => (
+                    <optgroup key={cat} label={cat}>
+                      {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
+                        <option key={career.id} value={career.id}>
+                          #{String(career.rank).padStart(2, '0')} {career.title} (48 Days)
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+
+                {!isMasterAi && onOpenCareerRoadmap && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCareerRoadmap(selectedCareerId)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>View {activeCareer?.title} Roadmap →</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
                   <Calendar className="w-4 h-4" />
-                  <span>CUSTOMIZED DAILY STUDY ENGINE</span>
+                  <span>
+                    {isMasterAi
+                      ? 'CUSTOMIZED DAILY STUDY ENGINE'
+                      : `#${String(activeCareer?.rank || 1).padStart(2, '0')} ${activeCareer?.category.toUpperCase()} SCHEDULE`}
+                  </span>
                 </div>
                 {onToggleFocusMode && (
                   <button
@@ -612,14 +700,20 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                 )}
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                {language === 'hinglish'
-                  ? 'Target Timeline ke hisaab se Daily Study Schedule'
-                  : 'Day-by-Day Study Routine & Practice Engine'}
+                {isMasterAi
+                  ? language === 'hinglish'
+                    ? 'Target Timeline ke hisaab se Daily Study Schedule'
+                    : 'Day-by-Day Study Routine & Practice Engine'
+                  : `${activeCareer?.title} — 48-Day Schedule`}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {language === 'hinglish'
-                  ? '20, 16, 14, 12, 6, ya 3 months track chunein — rozana ka schedule aur time-box apne aap adjust ho jayega.'
-                  : 'Select your completion timeframe (20, 16, 14, 12, 6, or 3 months) — daily hours and milestones adapt automatically.'}
+                {isMasterAi
+                  ? language === 'hinglish'
+                    ? '20, 16, 14, 12, 6, ya 3 months track chunein — rozana ka schedule aur time-box apne aap adjust ho jayega.'
+                    : 'Select your completion timeframe (20, 16, 14, 12, 6, or 3 months) — daily hours and milestones adapt automatically.'
+                  : language === 'hinglish'
+                  ? `${activeCareer?.title} ke liye 48 din ka structured roadmap schedule — concept, coding lab, project build aur interview revision with curated YouTube playlists.`
+                  : `Dedicated 48-day sprint for ${activeCareer?.title}: daily Concept, Coding Lab, Project Integration & Interview Revision blocks with curated YouTube playlists.`}
               </p>
             </div>
 
@@ -1294,12 +1388,16 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               )}
             </div>
 
-            {/* Block 2: Curated Hindi YouTube Video / Playlist (Hidden in Focus AI to minimize external distractions) */}
+            {/* Block 2: Curated YouTube Video / Playlist (Hidden in Focus AI to minimize external distractions) */}
             {!isFocusMode && (
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-red-500" />
-                  <span>02. Recommended Hindi Video / Playlist for Today</span>
+                  <span>
+                    {isMasterAi
+                      ? '02. Recommended Hindi Video / Playlist for Today'
+                      : '02. Recommended YouTube Video / Playlist for Today'}
+                  </span>
                 </h3>
                 <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">

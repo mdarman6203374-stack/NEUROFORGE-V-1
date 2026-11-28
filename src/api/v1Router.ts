@@ -7,6 +7,14 @@ import {
 import { generateDailySchedule } from '../data/dailyScheduleData';
 import { HINDI_CHANNELS_DATA } from '../data/hindiChannelsData';
 import { CAREER_ROLES_DATA } from '../data/careerData';
+import {
+  ALL_40_TECH_CAREERS,
+  CAREER_TRACK_CATEGORIES,
+  generateCareerDailySchedule,
+  generateCareerRoadmapPhases,
+  getCareerTrackById,
+  resolveCareerId
+} from '../data/techCareersCatalog';
 import { FUTURE_AI_TRENDS } from '../data/futureOutlookData';
 import { AMBIENT_SOUND_PRESETS, AmbientSoundId } from '../data/ambientSoundsData';
 import {
@@ -92,8 +100,20 @@ export const API_ENDPOINTS_CATALOG = [
   {
     method: 'GET',
     path: '/api/v1/careers',
-    summary: 'AI engineering roles, salaries, skills & interview prep (?search)',
-    sample: '/api/v1/careers'
+    summary: 'All 40 tech careers, salaries, skills, playlists & interview prep (?search, ?category)',
+    sample: '/api/v1/careers?category=AI%20%26%20Data'
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/careers/:id/roadmap',
+    summary: '4-phase roadmap, concepts, projects & YouTube playlists for any of the 40 tech careers',
+    sample: '/api/v1/careers/software-engineer/roadmap'
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/careers/:id/schedule',
+    summary: '48-day tailored daily study schedule for any of the 40 tech careers (?pace, ?day)',
+    sample: '/api/v1/careers/generative-ai-engineer/schedule?pace=12-months'
   },
   {
     method: 'GET',
@@ -439,18 +459,113 @@ v1Router.get('/resources/hindi', (req: Request, res: Response) => {
 
 v1Router.get('/careers', (req: Request, res: Response) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
-  const roles = search
-    ? CAREER_ROLES_DATA.filter(
-        (r) =>
-          r.title.toLowerCase().includes(search) ||
-          r.requiredSkills.some((s) => s.toLowerCase().includes(search))
-      )
-    : CAREER_ROLES_DATA;
+  const category =
+    typeof req.query.category === 'string' ? req.query.category.trim().toLowerCase() : '';
+
+  const roles = ALL_40_TECH_CAREERS.filter((r) => {
+    if (category && category !== 'all' && r.category.toLowerCase() !== category) {
+      return false;
+    }
+    if (!search) return true;
+    return (
+      r.title.toLowerCase().includes(search) ||
+      r.category.toLowerCase().includes(search) ||
+      r.hinglishTitle.toLowerCase().includes(search) ||
+      r.requiredSkills.some((s) => s.toLowerCase().includes(search))
+    );
+  });
 
   res.json({
     ok: true,
+    categories: CAREER_TRACK_CATEGORIES,
     count: roles.length,
     roles
+  });
+});
+
+v1Router.get('/careers/:id/roadmap', (req: Request, res: Response) => {
+  const rawId = String(req.params.id || '').trim();
+  const resolved = resolveCareerId(rawId);
+  const exists = ALL_40_TECH_CAREERS.some((c) => c.id === resolved);
+  if (!exists) {
+    res.status(404).json({
+      ok: false,
+      error: `Tech career '${rawId}' not found across all 40 tracks.`
+    });
+    return;
+  }
+
+  const career = getCareerTrackById(resolved);
+  const phases = generateCareerRoadmapPhases(resolved);
+
+  res.json({
+    ok: true,
+    career: {
+      id: career.id,
+      rank: career.rank,
+      title: career.title,
+      category: career.category,
+      averageSalaryINR: career.averageSalaryINR,
+      averageSalaryUSD: career.averageSalaryUSD,
+      youtubePlaylists: career.youtubePlaylists
+    },
+    totalPhases: phases.length,
+    totalConcepts: phases.reduce((acc, p) => acc + p.concepts.length, 0),
+    phases
+  });
+});
+
+v1Router.get('/careers/:id/schedule', (req: Request, res: Response) => {
+  const rawId = String(req.params.id || '').trim();
+  const resolved = resolveCareerId(rawId);
+  const exists = ALL_40_TECH_CAREERS.some((c) => c.id === resolved);
+  if (!exists) {
+    res.status(404).json({
+      ok: false,
+      error: `Tech career '${rawId}' not found across all 40 tracks.`
+    });
+    return;
+  }
+
+  const rawPace = typeof req.query.pace === 'string' ? req.query.pace : '20-months';
+  const pace: SchedulePace = VALID_PACES.includes(rawPace as SchedulePace)
+    ? (rawPace as SchedulePace)
+    : '20-months';
+
+  const fullSchedule = generateCareerDailySchedule(resolved, pace);
+  const career = getCareerTrackById(resolved);
+
+  const dayParam = req.query.day ? Number(req.query.day) : null;
+  if (dayParam !== null && Number.isFinite(dayParam)) {
+    const task = fullSchedule.find((t) => t.dayNumber === dayParam);
+    if (!task) {
+      res.status(404).json({ ok: false, error: `Day ${dayParam} not found for career ${career.title}` });
+      return;
+    }
+    res.json({ ok: true, careerId: career.id, careerTitle: career.title, pace, totalDays: fullSchedule.length, task });
+    return;
+  }
+
+  const phaseParam = req.query.phase !== undefined ? Number(req.query.phase) : null;
+  const filtered =
+    phaseParam !== null && Number.isFinite(phaseParam)
+      ? fullSchedule.filter((t) => t.phaseNumber === phaseParam)
+      : fullSchedule;
+
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 48));
+  const slice = filtered.slice(offset, offset + limit);
+
+  res.json({
+    ok: true,
+    careerId: career.id,
+    careerTitle: career.title,
+    pace,
+    totalDays: fullSchedule.length,
+    filteredTotal: filtered.length,
+    offset,
+    limit,
+    tasks: slice
   });
 });
 
