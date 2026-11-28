@@ -13,9 +13,7 @@ import { StreakCelebrationModal } from './components/StreakCelebrationModal';
 import { GeminiChatbotView } from './components/GeminiChatbotView';
 import { ImageStudioView } from './components/ImageStudioView';
 import { ThreeNeuralVisualizer } from './components/ThreeNeuralVisualizer';
-import { CloudSyncModal } from './components/CloudSyncModal';
 import { FloatingAiTutor } from './components/FloatingAiTutor';
-import { ApiDocsModal } from './components/ApiDocsModal';
 import { LoadingPage } from './components/LoadingPage';
 import { ScheduleQuickTabs } from './components/ScheduleQuickTabs';
 import { AchievementsView } from './components/AchievementsView';
@@ -147,8 +145,6 @@ export default function App() {
   const [inAppReminderToast, setInAppReminderToast] = useState<{ title: string; body: string } | null>(null);
   const [selectedProject, setSelectedProject] = useState<ProjectDetails | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
-  const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState<boolean>(false);
-  const [isApiDocsOpen, setIsApiDocsOpen] = useState<boolean>(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [memoryLabSubTab, setMemoryLabSubTab] = useState<'srs' | 'feynman'>('srs');
   const [codeLabSubTab, setCodeLabSubTab] = useState<'python' | 'rag' | 'bugs' | 'architecture' | 'vram-calc' | 'dataset-lab'>('python');
@@ -440,18 +436,6 @@ export default function App() {
     activeTab
   };
 
-  const handleManualSyncNow = async () => {
-    await saveProgress({
-      completedConcepts,
-      completedDays,
-      currentStreak: streakState.currentStreak,
-      longestStreak: streakState.longestStreak,
-      lastCompletedDate: streakState.lastCompletedDate,
-      preferredPace: pace,
-      studyReminder: reminderConfig
-    });
-  };
-
   const toggleConcept = (id: string) => {
     if (completedConcepts.includes(id)) {
       setCompletedConcepts(completedConcepts.filter((c) => c !== id));
@@ -650,8 +634,6 @@ export default function App() {
               darkMode={darkMode}
               setDarkMode={setDarkMode}
               onOpenExport={() => setIsExportModalOpen(true)}
-              onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
-              onOpenApiDocs={() => setIsApiDocsOpen(true)}
               streakState={streakState}
               onToggleTodayGoal={handleToggleTodayGoal}
               isTodayCompleted={isTodayCompleted}
@@ -1073,12 +1055,6 @@ export default function App() {
               >
                 Token &amp; Prompt A/B
               </button>
-              <button
-                onClick={() => setIsApiDocsOpen(true)}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-mono font-semibold transition-colors cursor-pointer"
-              >
-                REST API v1
-              </button>
             </div>
           </div>
         </footer>
@@ -1117,27 +1093,6 @@ export default function App() {
           setActiveTab('database-csv');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-      />
-
-      {/* Database Type & Real-time Cloud Sync Modal */}
-      <CloudSyncModal
-        isOpen={isCloudSyncModalOpen}
-        onClose={() => setIsCloudSyncModalOpen(false)}
-        language={language}
-        completedConceptsCount={completedConcepts.length}
-        completedDaysCount={completedDays.length}
-        currentStreak={streakState.currentStreak}
-        onSyncNow={handleManualSyncNow}
-        onOpenExportBackup={() => setIsExportModalOpen(true)}
-      />
-
-      {/* Interactive REST API v1 Explorer */}
-      <ApiDocsModal
-        isOpen={isApiDocsOpen}
-        onClose={() => setIsApiDocsOpen(false)}
-        pace={pace}
-        completedConcepts={completedConcepts}
-        completedDays={completedDays}
       />
 
       {/* Persistent Always-On 24/7 AI Tutor Drawer (hidden inside full tutor tab and Focus Mode) */}

@@ -6,10 +6,6 @@ import {
   Download,
   Languages,
   LogOut,
-  Cloud,
-  HardDrive,
-  RefreshCw,
-  Terminal,
   Menu,
   X,
   CalendarRange,
@@ -51,8 +47,6 @@ interface HeaderProps {
   darkMode: boolean;
   setDarkMode: (val: boolean) => void;
   onOpenExport: () => void;
-  onOpenCloudSync: () => void;
-  onOpenApiDocs?: () => void;
   streakState: StreakState;
   onToggleTodayGoal: () => void;
   isTodayCompleted: boolean;
@@ -272,8 +266,6 @@ export const Header: React.FC<HeaderProps> = ({
   darkMode,
   setDarkMode,
   onOpenExport,
-  onOpenCloudSync,
-  onOpenApiDocs,
   streakState,
   onToggleTodayGoal,
   isTodayCompleted,
@@ -283,8 +275,6 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const {
     user,
-    dbMode,
-    syncState,
     signInWithGoogle,
     signOut: firebaseSignOut,
     loading: authLoading,
@@ -425,7 +415,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Zone 3: Streak + Cloud Sync + Auth + Language + Theme + API + Export */}
+        {/* Zone 3: Streak + Auth + Language + Theme + Export */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Daily Streak Tracker */}
           <StreakTracker
@@ -435,29 +425,6 @@ export const Header: React.FC<HeaderProps> = ({
             onTriggerMilestoneCelebration={onTriggerMilestoneCelebration}
             language={language}
           />
-
-          {/* Database Type & Cloud Sync Pill */}
-          <button
-            type="button"
-            onClick={onOpenCloudSync}
-            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-            title="Configure Database Type & Cloud Sync"
-          >
-            {syncState === 'syncing' ? (
-              <RefreshCw className="w-3.5 h-3.5 text-indigo-500 animate-spin" />
-            ) : dbMode === 'firestore-cloud' && user ? (
-              <Cloud className="w-3.5 h-3.5 text-emerald-500" />
-            ) : (
-              <HardDrive className="w-3.5 h-3.5 text-amber-500" />
-            )}
-            <span className="hidden xl:inline font-mono text-[11px]">
-              {dbMode === 'firestore-cloud' && user
-                ? syncState === 'syncing'
-                  ? 'Syncing'
-                  : 'Firestore'
-                : 'Local DB'}
-            </span>
-          </button>
 
           {/* Firebase Authentication & Cloud Sync Widget */}
           {!authLoading && (
@@ -540,19 +507,6 @@ export const Header: React.FC<HeaderProps> = ({
               <Moon className="w-4 h-4 text-slate-700" />
             )}
           </button>
-
-          {/* REST API Explorer Button */}
-          {onOpenApiDocs && (
-            <button
-              type="button"
-              onClick={onOpenApiDocs}
-              className="hidden md:flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors cursor-pointer"
-              title="Open REST API v1 Explorer & Docs"
-            >
-              <Terminal className="w-3.5 h-3.5 text-indigo-500" />
-              <span>API</span>
-            </button>
-          )}
 
           {/* PWA Install / Offline Mode Trigger */}
           <PWAInstallButton />
@@ -676,20 +630,6 @@ export const Header: React.FC<HeaderProps> = ({
                   <Languages className="w-3.5 h-3.5 text-indigo-500" />
                   <span className="font-mono">{language === 'hinglish' ? 'Hinglish' : 'English'}</span>
                 </button>
-
-                {onOpenApiDocs && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      onOpenApiDocs();
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer"
-                  >
-                    <Terminal className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>REST API</span>
-                  </button>
-                )}
               </div>
             </div>
           </div>
