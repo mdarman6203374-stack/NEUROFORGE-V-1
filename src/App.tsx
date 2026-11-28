@@ -25,6 +25,13 @@ import { CodeRagLabView } from './components/CodeRagLabView';
 import { PeerStudyLoungeView } from './components/PeerStudyLoungeView';
 import { PythonBookView } from './components/PythonBookView';
 import { DatabaseCsvCenterView } from './components/DatabaseCsvCenterView';
+import { LlmEvalLabView } from './components/LlmEvalLabView';
+import { TensorDrillsLab } from './components/TensorDrillsLab';
+import { AgentTraceDebuggerView } from './components/AgentTraceDebuggerView';
+import { PaperDeconstructorView } from './components/PaperDeconstructorView';
+import { StudyCoachView } from './components/StudyCoachView';
+import { TokenEconomicsView } from './components/TokenEconomicsView';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { FocusModeMusicBar } from './components/FocusModeMusicBar';
 import { FocusMusicProvider } from './utils/focusMusicContext';
 import { useAuth } from './firebase/authContext';
@@ -767,6 +774,32 @@ export default function App() {
             reminderConfig={reminderConfig}
           />
         )}
+
+        {activeTab === 'eval-lab' && <LlmEvalLabView language={language} />}
+
+        {activeTab === 'tensor-drills' && <TensorDrillsLab language={language} />}
+
+        {activeTab === 'agent-debugger' && <AgentTraceDebuggerView language={language} />}
+
+        {activeTab === 'paper-deconstructor' && (
+          <PaperDeconstructorView language={language} />
+        )}
+
+        {activeTab === 'study-coach' && (
+          <StudyCoachView
+            language={language}
+            pace={pace}
+            completedConcepts={completedConcepts}
+            completedDays={completedDays}
+            streakState={streakState}
+            onNavigateTab={(tabId) => {
+              setActiveTab(tabId);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {activeTab === 'token-economics' && <TokenEconomicsView language={language} />}
       </main>
 
       {/* Footer (Hidden in Focus Mode) */}
@@ -891,6 +924,42 @@ export default function App() {
                 Database CSVs
               </button>
               <button
+                onClick={() => setActiveTab('eval-lab')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                LLM Eval Lab
+              </button>
+              <button
+                onClick={() => setActiveTab('tensor-drills')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                Tensor Drills
+              </button>
+              <button
+                onClick={() => setActiveTab('agent-debugger')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                Agent Debugger
+              </button>
+              <button
+                onClick={() => setActiveTab('paper-deconstructor')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                Paper Deconstructor
+              </button>
+              <button
+                onClick={() => setActiveTab('study-coach')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                AI Study Coach
+              </button>
+              <button
+                onClick={() => setActiveTab('token-economics')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                Token &amp; Prompt A/B
+              </button>
+              <button
                 onClick={() => setIsApiDocsOpen(true)}
                 className="hover:text-indigo-600 dark:hover:text-indigo-400 font-mono font-semibold transition-colors cursor-pointer"
               >
@@ -1010,6 +1079,9 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* Offline Status Indicator (PWA) */}
+      <OfflineIndicator />
 
       {/* Persistent Bottom Focus Mode Music Control Bar */}
       {focusSessionActive && <FocusModeMusicBar language={language} />}

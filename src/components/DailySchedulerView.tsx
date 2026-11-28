@@ -18,14 +18,15 @@ import {
   Check,
   Play,
   Timer,
-  Maximize2,
   Minimize2,
   RefreshCw,
   BarChart3,
   Terminal,
   Trash2,
   NotebookPen,
-  X
+  X,
+  Loader2,
+  Lightbulb
 } from 'lucide-react';
 import { SchedulePace, Language, DailyTask, StudyReminderConfig } from '../types';
 import {
@@ -138,6 +139,20 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   const [savedDaysList, setSavedDaysList] = useState<SavedScratchpadEntry[]>(() =>
     collectSavedScratchpadNotes()
   );
+  const [focusAiTipMap, setFocusAiTipMap] = useState<
+    Record<
+      string,
+      {
+        encouragementHeadline: string;
+        conceptTip: string;
+        microChallenge: string;
+        mindsetAnchor: string;
+        modelUsed?: string;
+      }
+    >
+  >({});
+  const [focusTipLoading, setFocusTipLoading] = useState<boolean>(false);
+  const [focusTipError, setFocusTipError] = useState<string | null>(null);
 
   // Keep saved day notes list in sync whenever notes are edited, cleared, or imported
   useEffect(() => {
@@ -237,6 +252,55 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   const activeTask = schedule.find((t) => t.dayNumber === currentDay) || schedule[0];
   const isDayCompleted = completedDays.includes(currentDay);
   const activeDaySavedEntry = savedDaysList.find((entry) => entry.dayNumber === activeTask.dayNumber);
+  const activeFocusTipKey = `${activeTask.dayNumber}:${language}`;
+  const activeFocusTip = focusAiTipMap[activeFocusTipKey] || null;
+
+  const fetchFocusAiTip = async (forceRefresh = false) => {
+    const key = `${activeTask.dayNumber}:${language}`;
+    if (!forceRefresh && focusAiTipMap[key]) return;
+
+    setFocusTipLoading(true);
+    setFocusTipError(null);
+    try {
+      const res = await fetch('/api/focus/tip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dayNumber: activeTask.dayNumber,
+          phaseNumber: activeTask.phaseNumber,
+          focusArea: activeTask.focusArea,
+          conceptTitle: language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title,
+          learningGoal: activeTask.learningGoal,
+          handsOnTask: activeTask.handsOnTask,
+          language,
+          previousTip: forceRefresh ? focusAiTipMap[key]?.conceptTip || '' : '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to generate Focus AI concept tip');
+      }
+      setFocusAiTipMap((prev) => ({
+        ...prev,
+        [key]: {
+          ...data.tip,
+          modelUsed: data.modelUsed,
+        },
+      }));
+    } catch (err: any) {
+      setFocusTipError(err?.message || 'Unable to load Focus AI tip right now.');
+    } finally {
+      setFocusTipLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isFocusMode) return;
+    if (!focusAiTipMap[activeFocusTipKey]) {
+      void fetchFocusAiTip(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocusMode, activeFocusTipKey]);
 
   const handleToggleCurrentDay = () => {
     toggleDay(currentDay);
@@ -350,16 +414,16 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
 
   return (
     <div className="daily-scheduler-view space-y-6 sm:space-y-8">
-      {/* Compact Focus Mode Bar when Active OR Full Pace/Metrics Banner */}
+      {/* Compact Focus AI Bar when Active OR Full Pace/Metrics Banner */}
       {isFocusMode ? (
-        <div className="px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-300 dark:border-indigo-700/70 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-300 dark:border-indigo-700/70 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-wider rounded-lg bg-indigo-600 text-white">
-              <Timer className="w-3.5 h-3.5" />
-              Focus Mode
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-wider rounded-lg bg-indigo-600 text-white whitespace-nowrap shrink-0">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Focus AI</span>
             </span>
             <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
+              <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                 DAY {activeTask.dayNumber}/{schedule.length}
               </span>
               <span aria-hidden="true" className="mx-2 text-slate-400">·</span>
@@ -382,7 +446,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             <button
               type="button"
               onClick={() => setIsQuickNoteOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/80 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title={`Open Quick-Note Sidebar for Day ${activeTask.dayNumber}`}
             >
               <NotebookPen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
@@ -398,11 +462,11 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                 type="button"
                 onClick={onToggleFocusMode}
                 aria-pressed={true}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                title="Exit distraction-free Focus Mode (Esc)"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="Exit Focus AI workspace (Esc)"
               >
                 <Minimize2 className="w-3.5 h-3.5" />
-                <span>Exit Focus Mode</span>
+                <span>Exit Focus AI</span>
                 <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">(Esc)</span>
               </button>
             )}
@@ -423,10 +487,11 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                     type="button"
                     onClick={onToggleFocusMode}
                     aria-pressed={false}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer xl:hidden"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 xl:hidden"
+                    title="Enable Focus AI mode: hides distractions & gives an AI concept study tip"
                   >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span>Focus Mode</span>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Focus AI</span>
                   </button>
                 )}
               </div>
@@ -469,11 +534,11 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   type="button"
                   onClick={onToggleFocusMode}
                   aria-pressed={false}
-                  className="hidden xl:inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer shrink-0"
-                  title="Hide navigation bar, footer & distractions for deep study"
+                  className="hidden xl:inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  title="Enable Focus AI mode: hides distractions & gives an AI concept study tip"
                 >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span>Focus Mode</span>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Focus AI</span>
                 </button>
               )}
             </div>
@@ -665,6 +730,81 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Detailed Active Day Plan */}
         <div className="lg:col-span-8 space-y-6">
+          {/* Focus AI Encouraging Concept Tip (Shown inside Focus AI Workspace) */}
+          {isFocusMode && (
+            <section
+              aria-label="Focus AI Concept Tip"
+              className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-indigo-200 dark:border-indigo-800/70 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                  <Lightbulb className="w-4 h-4 shrink-0" />
+                  <span>
+                    Focus AI Tip · Phase 0{activeTask.phaseNumber} ({activeTask.focusArea})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void fetchFocusAiTip(true)}
+                  disabled={focusTipLoading}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {focusTipLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  )}
+                  <span>{focusTipLoading ? 'Thinking...' : 'New AI Tip'}</span>
+                </button>
+              </div>
+
+              {focusTipLoading && !activeFocusTip ? (
+                <div className="flex items-center gap-2.5 py-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500 shrink-0" />
+                  <span>
+                    {language === 'hinglish'
+                      ? `Day ${activeTask.dayNumber} ke concept par focused AI tip taiyar ho rahi hai...`
+                      : `Generating a focused AI tip for Day ${activeTask.dayNumber}...`}
+                  </span>
+                </div>
+              ) : focusTipError && !activeFocusTip ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
+                  <span>{focusTipError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void fetchFocusAiTip(true)}
+                    className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : activeFocusTip ? (
+                <div className="space-y-3">
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
+                    {activeFocusTip.encouragementHeadline}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {activeFocusTip.conceptTip}
+                  </p>
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+                    <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      2-Minute Focus Cue
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                      {activeFocusTip.microChallenge}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{activeFocusTip.mindsetAnchor}</span>
+                    {activeFocusTip.modelUsed && (
+                      <span className="font-mono">{activeFocusTip.modelUsed}</span>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          )}
+
           {/* 3-Minute Morning Warmup SRS Queue */}
           {!isFocusMode && (
             <MorningWarmupWidget
@@ -902,35 +1042,37 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               )}
             </div>
 
-            {/* Block 2: Curated Hindi YouTube Video / Playlist */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-red-500" />
-                <span>02. Recommended Hindi Video / Playlist for Today</span>
-              </h3>
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs font-bold text-red-600 dark:text-red-400">
-                    {activeTask.recommendedHindiPlaylist}
+            {/* Block 2: Curated Hindi YouTube Video / Playlist (Hidden in Focus AI to minimize external distractions) */}
+            {!isFocusMode && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-red-500" />
+                  <span>02. Recommended Hindi Video / Playlist for Today</span>
+                </h3>
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-red-600 dark:text-red-400">
+                      {activeTask.recommendedHindiPlaylist}
+                    </div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      Watch today’s corresponding lecture and implement live notes in your code editor.
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-600 dark:text-slate-300">
-                    Watch today’s corresponding lecture and implement live notes in your code editor.
-                  </div>
-                </div>
 
-                <a
-                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                    activeTask.playlistSearchQuery
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span>Open Video on YouTube</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+                  <a
+                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
+                      activeTask.playlistSearchQuery
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>Open Video on YouTube</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Block 3: Hands-on Code Challenge */}
             <div className="space-y-3">

@@ -31,9 +31,16 @@ import {
   Database,
   BookOpen,
   FileSpreadsheet,
+  Scale,
+  FlaskConical,
+  Workflow,
+  FileSearch,
+  Compass,
+  Gauge,
 } from 'lucide-react';
 import { Language, StreakMilestone, StreakState } from '../types';
 import { StreakTracker } from './StreakTracker';
+import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../firebase/authContext';
 
 interface HeaderProps {
@@ -103,6 +110,14 @@ const NAV_ITEMS: NavItemDef[] = [
     icon: Youtube,
   },
   {
+    id: 'study-coach',
+    label: 'AI Study Coach',
+    desc: 'Phase readiness score, gap detection & 7-day catch-up plan',
+    hinglishDesc: 'Weakness diagnostic aur custom 7-day revision plan',
+    group: 'Study Plan',
+    icon: Compass,
+  },
+  {
     id: 'memory-lab',
     label: 'Memory Lab',
     desc: 'Spaced repetition & Gemini active recall flashcards',
@@ -159,6 +174,38 @@ const NAV_ITEMS: NavItemDef[] = [
     icon: ImageIcon,
   },
   {
+    id: 'eval-lab',
+    label: 'LLM Eval Lab',
+    desc: 'Golden test suites & Gemini Judge faithfulness/hallucination scoring',
+    hinglishDesc: 'Golden test sets par LLM-as-a-Judge evaluation lab',
+    group: 'Interactive Labs',
+    icon: Scale,
+  },
+  {
+    id: 'tensor-drills',
+    label: 'Tensor Drills',
+    desc: 'Timed NumPy broadcasting, einsum, attention shape & BPE arena',
+    hinglishDesc: 'Timed Tensor shape & PyTorch/NumPy coding interview drills',
+    group: 'Interactive Labs',
+    icon: FlaskConical,
+  },
+  {
+    id: 'agent-debugger',
+    label: 'Agent Debugger',
+    desc: 'Inspect ReAct tool calls, timeouts & prompt-injection guardrails',
+    hinglishDesc: 'Live Thought -> Tool Call -> Observation trace debugger',
+    group: 'Interactive Labs',
+    icon: Workflow,
+  },
+  {
+    id: 'token-economics',
+    label: 'Token & Prompt A/B',
+    desc: 'Subword tokenizer, context budget, prompt caching ROI & A/B lab',
+    hinglishDesc: 'Token visualizer, context window budget & Prompt A/B tester',
+    group: 'Interactive Labs',
+    icon: Gauge,
+  },
+  {
     id: 'future-projects',
     label: 'Future Projects',
     desc: 'Production & visionary capstone specifications',
@@ -205,6 +252,14 @@ const NAV_ITEMS: NavItemDef[] = [
     hinglishDesc: 'Zero se Advanced Python + complete AI Roadmap book & interview prep',
     group: 'Books & Guides',
     icon: BookOpen,
+  },
+  {
+    id: 'paper-deconstructor',
+    label: 'Paper Deconstructor',
+    desc: 'Landmark AI papers translated into intuition, equations, NumPy code & Q&A',
+    hinglishDesc: 'Attention, LoRA, DPO, FlashAttention — equations se code tak breakdown',
+    group: 'Books & Guides',
+    icon: FileSearch,
   },
   {
     id: 'database-csv',
@@ -483,6 +538,9 @@ export const Header: React.FC<HeaderProps> = ({
               <span>API</span>
             </button>
           )}
+
+          {/* PWA Install / Offline Mode Trigger */}
+          <PWAInstallButton />
 
           {/* Primary Action Button */}
           <button
