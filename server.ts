@@ -3007,6 +3007,8 @@ app.get('/api/health', (req: Request, res: Response) => {
 
 // Setup Vite middleware in dev or static serving in production
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static(path.resolve(__dirname, 'dist')));
     app.get('*', (req: Request, res: Response) => {
@@ -3016,16 +3018,34 @@ async function startServer() {
     const vitePkg = 'vite';
     const { createServer: createViteServer } = await import(/* @vite-ignore */ vitePkg);
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        allowedHosts: true,
+        ws: {
+          server: httpServer,
+          path: '/__vite_hmr',
+        },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   }
 
-  const httpServer = http.createServer(app);
-
-  // Setup WebSocket server for Gemini Live API audio streaming
-  const wss = new WebSocketServer({ server: httpServer, path: '/api/live' });
+  // Setup WebSocket server for Gemini Live API audio streaming (noServer so it coexists cleanly with Vite WS)
+  const wss = new WebSocketServer({ noServer: true });
+  httpServer.on('upgrade', (request, socket, head) => {
+    try {
+      const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+      if (pathname === '/api/live') {
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          wss.emit('connection', ws, request);
+        });
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
 
   wss.on('connection', async (clientWs) => {
     console.log('Client connected to Gemini Live voice stream');
