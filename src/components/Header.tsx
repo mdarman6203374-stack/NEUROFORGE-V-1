@@ -8,7 +8,6 @@ import {
   LogOut,
   Menu,
   X,
-  CalendarRange,
   Map,
   CalendarCheck2,
   Users,
@@ -22,7 +21,6 @@ import {
   Trophy,
   Briefcase,
   Cpu,
-  ChevronRight,
   Database,
   BookOpen,
   FileSpreadsheet,
@@ -33,8 +31,10 @@ import {
   Compass,
   Gauge,
 } from 'lucide-react';
-import { Language, StreakMilestone, StreakState } from '../types';
+import { Language, StreakMilestone, StreakState, SunLocationInfo, ThemeMode } from '../types';
+import { ComputedSunTimes } from '../utils/sunTimes';
 import { StreakTracker } from './StreakTracker';
+import { SettingsMenu } from './SettingsMenu';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../firebase/authContext';
 import { ALL_40_TECH_CAREERS, CAREER_TRACK_CATEGORIES } from '../data/techCareersCatalog';
@@ -45,7 +45,13 @@ interface HeaderProps {
   language: Language;
   setLanguage: (lang: Language) => void;
   darkMode: boolean;
-  setDarkMode: (val: boolean) => void;
+  themeMode: ThemeMode;
+  onSelectThemeMode: (mode: ThemeMode) => void;
+  onToggleManualTheme: () => void;
+  sunTimes: ComputedSunTimes;
+  sunLocation: SunLocationInfo;
+  onDetectGpsLocation: () => Promise<void>;
+  onResetLocationToTimezone: () => void;
   onOpenExport: () => void;
   streakState: StreakState;
   onToggleTodayGoal: () => void;
@@ -264,7 +270,13 @@ export const Header: React.FC<HeaderProps> = ({
   language,
   setLanguage,
   darkMode,
-  setDarkMode,
+  themeMode,
+  onSelectThemeMode,
+  onToggleManualTheme,
+  sunTimes,
+  sunLocation,
+  onDetectGpsLocation,
+  onResetLocationToTimezone,
   onOpenExport,
   streakState,
   onToggleTodayGoal,
@@ -282,22 +294,6 @@ export const Header: React.FC<HeaderProps> = ({
 
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const headerRef = useRef<HTMLElement | null>(null);
-
-  const activeNavItem =
-    NAV_ITEMS.find((item) => item.id === activeTab) ||
-    (activeTab === 'twenty-month-plan'
-      ? {
-          id: 'twenty-month-plan',
-          label: 'Master Plan',
-          desc: '20-Month Master Plan',
-          hinglishDesc: '20-Month Master Plan',
-          group: 'Study Plan' as const,
-          icon: CalendarRange,
-        }
-      : activeTab === 'career-kit'
-      ? NAV_ITEMS.find((item) => item.id === 'careers') || NAV_ITEMS[0]
-      : NAV_ITEMS[0]);
-  const ActiveIcon = activeNavItem.icon;
 
   // Close 3-lines menu on Escape or click outside
   useEffect(() => {
@@ -397,22 +393,6 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
           )}
-
-          {/* Active Section Indicator (shown cleanly on ultra-wide viewports) */}
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-            className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/70 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors cursor-pointer truncate max-w-[165px] shrink-0 whitespace-nowrap"
-            title="Switch section"
-          >
-            <ActiveIcon className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{activeNavItem.label}</span>
-            <ChevronRight
-              className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
-                isMenuOpen ? 'rotate-90' : ''
-              }`}
-            />
-          </button>
         </div>
 
         {/* Zone 3: Streak + Auth + Language + Theme + Export */}
@@ -497,9 +477,17 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Dark Mode Toggle */}
           <button
-            onClick={() => setDarkMode(!darkMode)}
+            type="button"
+            onClick={onToggleManualTheme}
             className="p-1.5 sm:p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
             aria-label="Toggle dark theme"
+            title={
+              themeMode === 'sunset-auto'
+                ? `Sunset Auto (${sunTimes.sunsetFormatted}) — click to override manually`
+                : themeMode === 'system-sync'
+                ? 'System Sync active — click to override manually'
+                : 'Toggle Light / Dark theme'
+            }
           >
             {darkMode ? (
               <Sun className="w-4 h-4 text-amber-400" />
@@ -507,6 +495,19 @@ export const Header: React.FC<HeaderProps> = ({
               <Moon className="w-4 h-4 text-slate-700" />
             )}
           </button>
+
+          {/* Settings Menu (Sunset Auto, System Sync & Preferences) */}
+          <SettingsMenu
+            themeMode={themeMode}
+            onSelectThemeMode={onSelectThemeMode}
+            darkMode={darkMode}
+            sunTimes={sunTimes}
+            sunLocation={sunLocation}
+            onDetectGpsLocation={onDetectGpsLocation}
+            onResetLocationToTimezone={onResetLocationToTimezone}
+            language={language}
+            setLanguage={setLanguage}
+          />
 
           {/* PWA Install / Offline Mode Trigger */}
           <PWAInstallButton />

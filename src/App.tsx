@@ -33,7 +33,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { FocusModeMusicBar } from './components/FocusModeMusicBar';
 import { FocusMusicProvider } from './utils/focusMusicContext';
 import { useAuth } from './firebase/authContext';
-import { Language, SchedulePace, ProjectDetails, StreakMilestone, StreakState, StudyReminderConfig, LearnerTutorContext } from './types';
+import { Language, SchedulePace, ProjectDetails, StreakMilestone, StreakState, StudyReminderConfig, LearnerTutorContext, ThemeMode, SunLocationInfo } from './types';
 import {
   STREAK_MILESTONES,
   getMatchedMilestone,
@@ -45,6 +45,13 @@ import { generateCareerRoadmapPhases } from './data/techCareersCatalog';
 import { generateDailySchedule } from './data/dailyScheduleData';
 import { sendGentleStudyNotification } from './utils/studyNotifications';
 import { generateProgressAndNotesPdf } from './utils/pdfGenerator';
+import {
+  computeSunTimes,
+  loadSavedSunLocation,
+  requestBrowserSunLocation,
+  clearSavedSunLocation,
+  ComputedSunTimes
+} from './utils/sunTimes';
 import aiBackdropImg from './assets/images/ai_engineering_backdrop_1795183987857.jpg';
 import { BellRing, X } from 'lucide-react';
 
@@ -125,13 +132,39 @@ export default function App() {
   const [activeMilestoneCelebration, setActiveMilestoneCelebration] =
     useState<StreakMilestone | null>(null);
 
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
+    try {
+      const savedMode = localStorage.getItem('ai_mastery_theme_mode') as ThemeMode | null;
+      if (
+        savedMode === 'sunset-auto' ||
+        savedMode === 'system-sync' ||
+        savedMode === 'light' ||
+        savedMode === 'dark'
+      ) {
+        return savedMode;
+      }
+    } catch {}
+    return 'sunset-auto';
+  });
+
+  const [sunLocation, setSunLocation] = useState<SunLocationInfo>(() => loadSavedSunLocation());
+  const [sunTimes, setSunTimes] = useState<ComputedSunTimes>(() => {
+    const loc = loadSavedSunLocation();
+    return computeSunTimes(new Date(), loc.latitude, loc.longitude);
+  });
+
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem('ai_mastery_dark_mode');
-      return saved ? JSON.parse(saved) : true;
-    } catch {
-      return true;
-    }
+      const savedMode = localStorage.getItem('ai_mastery_theme_mode') as ThemeMode | null;
+      if (savedMode === 'light') return false;
+      if (savedMode === 'dark') return true;
+      if (savedMode === 'system-sync' && typeof window !== 'undefined') {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      }
+      const loc = loadSavedSunLocation();
+      return computeSunTimes(new Date(), loc.latitude, loc.longitude).isDarkNow;
+    } catch {}
+    return true;
   });
 
   const [reminderConfig, setReminderConfig] = useState<StudyReminderConfig>(() => {
@@ -166,6 +199,89 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFocusMode]);
+
+  // Persist themeMode preference
+  useEffect(() => {
+    try {
+      localStorage.setItem('ai_mastery_theme_mode', themeMode);
+    } catch {}
+  }, [themeMode]);
+
+  // Silently refresh precise GPS location if user has already granted geolocation permission
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((status) => {
+        if (status.state === 'granted') {
+          requestBrowserSunLocation()
+            .then((loc) => setSunLocation(loc))
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Recompute local sunrise & sunset periodically and when tab becomes visible
+  useEffect(() => {
+    const refreshSolarSchedule = () => {
+      setSunTimes(computeSunTimes(new Date(), sunLocation.latitude, sunLocation.longitude));
+    };
+
+    refreshSolarSchedule();
+    const timer = window.setInterval(refreshSolarSchedule, 30000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshSolarSchedule();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [sunLocation]);
+
+  // Resolve active darkMode from themeMode (Sunset Auto, System Sync, Light, Dark)
+  useEffect(() => {
+    if (themeMode === 'light') {
+      setDarkMode(false);
+      return;
+    }
+    if (themeMode === 'dark') {
+      setDarkMode(true);
+      return;
+    }
+    if (themeMode === 'sunset-auto') {
+      setDarkMode(sunTimes.isDarkNow);
+      return;
+    }
+    if (themeMode === 'system-sync' && typeof window !== 'undefined' && window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      setDarkMode(mq.matches);
+      const handleMediaChange = (event: MediaQueryListEvent) => {
+        setDarkMode(event.matches);
+      };
+      mq.addEventListener('change', handleMediaChange);
+      return () => mq.removeEventListener('change', handleMediaChange);
+    }
+  }, [themeMode, sunTimes]);
+
+  const handleToggleManualTheme = () => {
+    setThemeMode(darkMode ? 'light' : 'dark');
+  };
+
+  const handleDetectGpsLocation = async () => {
+    const loc = await requestBrowserSunLocation();
+    setSunLocation(loc);
+    setSunTimes(computeSunTimes(new Date(), loc.latitude, loc.longitude));
+  };
+
+  const handleResetLocationToTimezone = () => {
+    const loc = clearSavedSunLocation();
+    setSunLocation(loc);
+    setSunTimes(computeSunTimes(new Date(), loc.latitude, loc.longitude));
+  };
 
   // Sync dark mode class with root html element
   useEffect(() => {
@@ -632,7 +748,13 @@ export default function App() {
               language={language}
               setLanguage={setLanguage}
               darkMode={darkMode}
-              setDarkMode={setDarkMode}
+              themeMode={themeMode}
+              onSelectThemeMode={setThemeMode}
+              onToggleManualTheme={handleToggleManualTheme}
+              sunTimes={sunTimes}
+              sunLocation={sunLocation}
+              onDetectGpsLocation={handleDetectGpsLocation}
+              onResetLocationToTimezone={handleResetLocationToTimezone}
               onOpenExport={() => setIsExportModalOpen(true)}
               streakState={streakState}
               onToggleTodayGoal={handleToggleTodayGoal}

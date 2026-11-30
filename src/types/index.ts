@@ -15,6 +15,16 @@ export type DatabaseStorageMode = 'firestore-cloud' | 'local-browser';
 
 export type SyncStatusState = 'synced' | 'syncing' | 'local-only' | 'error';
 
+export type ThemeMode = 'sunset-auto' | 'system-sync' | 'light' | 'dark';
+
+export interface SunLocationInfo {
+  latitude: number;
+  longitude: number;
+  source: 'gps' | 'timezone';
+  label: string;
+  updatedAt: string;
+}
+
 export interface LearnerTutorContext {
   language: Language;
   pace: SchedulePace;
