@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './config';
 import { DatabaseStorageMode, SyncStatusState } from '../types';
+import { sanitizeCompletionTimestamps } from '../utils/adaptiveReminder';
 
 export interface CloudProgressPayload {
   completedConcepts: string[];
@@ -25,6 +26,7 @@ export interface CloudProgressPayload {
   currentStreak: number;
   longestStreak: number;
   lastCompletedDate: string;
+  streakCompletionTimestamps?: string[];
   preferredPace?: string;
   studyReminder?: {
     enabled: boolean;
@@ -32,6 +34,8 @@ export interface CloudProgressPayload {
     daysOfWeek: number[];
     lastNotifiedDate?: string;
     gentleTone: boolean;
+    adaptiveMode?: boolean;
+    lastAdaptiveAppliedAt?: string;
   };
 }
 
@@ -168,12 +172,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSyncState('syncing');
       const progressRef = doc(db, 'userProgress', auth.currentUser.uid);
       const nowIso = new Date().toISOString();
+      const sanitizedPayload: CloudProgressPayload = {
+        ...data,
+        completedConcepts: (data.completedConcepts || []).slice(0, 500),
+        completedDays: (data.completedDays || []).slice(0, 1000),
+        streakCompletionTimestamps: sanitizeCompletionTimestamps(data.streakCompletionTimestamps || []),
+      };
       try {
         await setDoc(
           progressRef,
           {
             userId: auth.currentUser.uid,
-            ...data,
+            ...sanitizedPayload,
             updatedAt: nowIso
           },
           { merge: true }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Circle,
@@ -46,6 +46,19 @@ interface RoadmapViewProps {
   selectedCareerId?: string;
   onSelectCareerId?: (careerId: string) => void;
   onOpenCareerDailySchedule?: (careerId: string) => void;
+  externalFocusTarget?: {
+    careerId: string;
+    phaseId?: string;
+    conceptId?: string;
+    nonce: number;
+  } | null;
+  onActiveFocusChange?: (focus: {
+    careerId: string;
+    phaseId: string;
+    phaseTitle: string;
+    conceptId: string;
+    conceptTitle: string;
+  }) => void;
 }
 
 const POPULAR_SEARCH_TAGS = [
@@ -70,7 +83,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onOpenRagLab,
   selectedCareerId = 'master-ai',
   onSelectCareerId,
-  onOpenCareerDailySchedule
+  onOpenCareerDailySchedule,
+  externalFocusTarget,
+  onActiveFocusChange
 }) => {
   const isMasterAi = !selectedCareerId || selectedCareerId === 'master-ai';
 
@@ -96,13 +111,58 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   const [searchViewMode, setSearchViewMode] = useState<'phase' | 'all'>('phase');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [pdfDownloaded, setPdfDownloaded] = useState(false);
+  const prevCareerIdRef = useRef<string>(selectedCareerId);
+  const appliedExternalNonceRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setSelectedPhaseId(activePhases[0]?.id || 'phase-0');
-    setSelectedConceptId(activePhases[0]?.concepts[0]?.id || 'p0-1');
-    setSearchQuery('');
-    setShowAllPhaseConcepts(false);
-  }, [selectedCareerId, activePhases]);
+    const hasPendingExternalTarget =
+      externalFocusTarget &&
+      externalFocusTarget.careerId === selectedCareerId &&
+      appliedExternalNonceRef.current !== externalFocusTarget.nonce;
+
+    if (hasPendingExternalTarget && externalFocusTarget) {
+      appliedExternalNonceRef.current = externalFocusTarget.nonce;
+      prevCareerIdRef.current = selectedCareerId;
+
+      const targetPhase =
+        (externalFocusTarget.phaseId &&
+          activePhases.find((p) => p.id === externalFocusTarget.phaseId)) ||
+        (externalFocusTarget.conceptId &&
+          activePhases.find((p) =>
+            p.concepts.some((c) => c.id === externalFocusTarget.conceptId)
+          )) ||
+        activePhases[0];
+
+      const targetConcept =
+        (externalFocusTarget.conceptId &&
+          targetPhase?.concepts.find((c) => c.id === externalFocusTarget.conceptId)) ||
+        targetPhase?.concepts[0];
+
+      if (targetPhase) {
+        setSelectedPhaseId(targetPhase.id);
+      }
+      if (targetConcept) {
+        setSelectedConceptId(targetConcept.id);
+      }
+      setSearchQuery('');
+      setShowAllPhaseConcepts(true);
+      window.setTimeout(() => {
+        const element = document.getElementById('phase-detail-card');
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 90);
+      return;
+    }
+
+    if (prevCareerIdRef.current !== selectedCareerId) {
+      prevCareerIdRef.current = selectedCareerId;
+      setSelectedPhaseId(activePhases[0]?.id || 'phase-0');
+      setSelectedConceptId(activePhases[0]?.concepts[0]?.id || 'p0-1');
+      setSearchQuery('');
+      setShowAllPhaseConcepts(false);
+    }
+  }, [selectedCareerId, activePhases, externalFocusTarget]);
 
   const handleDownloadPdf = async () => {
     try {
@@ -216,6 +276,23 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     allConcepts.find((c) => c.id === selectedConceptId) ||
     selectedPhase.concepts[0] ||
     allConcepts[0];
+
+  useEffect(() => {
+    if (!onActiveFocusChange || !selectedPhase || !activeSelectedConcept) return;
+    onActiveFocusChange({
+      careerId: selectedCareerId,
+      phaseId: selectedPhase.id,
+      phaseTitle: selectedPhase.title,
+      conceptId: activeSelectedConcept.id,
+      conceptTitle: activeSelectedConcept.title
+    });
+  }, [
+    selectedCareerId,
+    selectedPhase?.id,
+    selectedPhase?.title,
+    activeSelectedConcept?.id,
+    activeSelectedConcept?.title
+  ]);
 
   const quizModalConcept =
     allConcepts.find((c) => c.id === quizModalConceptId) || activeSelectedConcept;

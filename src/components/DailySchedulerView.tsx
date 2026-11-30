@@ -27,7 +27,9 @@ import {
   X,
   Loader2,
   Lightbulb,
-  Compass
+  Compass,
+  Cloud,
+  Wand2
 } from 'lucide-react';
 import { SchedulePace, Language, DailyTask, StudyReminderConfig } from '../types';
 import {
@@ -69,6 +71,7 @@ import {
   sendGentleStudyNotification,
   getNextReminderLabel
 } from '../utils/studyNotifications';
+import { computeAdaptiveReminder } from '../utils/adaptiveReminder';
 import confetti from 'canvas-confetti';
 
 interface DailySchedulerViewProps {
@@ -80,6 +83,9 @@ interface DailySchedulerViewProps {
   initialDay?: number;
   reminderConfig: StudyReminderConfig;
   setReminderConfig: React.Dispatch<React.SetStateAction<StudyReminderConfig>>;
+  streakCompletionTimestamps?: string[];
+  isFirestoreSynced?: boolean;
+  onConnectFirestoreSync?: () => Promise<void>;
   onShowInAppReminder?: (title: string, body: string) => void;
   isFocusMode?: boolean;
   onToggleFocusMode?: () => void;
@@ -91,6 +97,16 @@ interface DailySchedulerViewProps {
   selectedCareerId?: string;
   onSelectCareerId?: (careerId: string) => void;
   onOpenCareerRoadmap?: (careerId: string) => void;
+  externalDayTarget?: {
+    careerId: string;
+    dayNumber: number;
+    nonce: number;
+  } | null;
+  onActiveDayChange?: (info: {
+    careerId: string;
+    dayNumber: number;
+    taskTitle: string;
+  }) => void;
 }
 
 const WEEKDAYS = [
@@ -121,6 +137,9 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   initialDay,
   reminderConfig,
   setReminderConfig,
+  streakCompletionTimestamps = [],
+  isFirestoreSynced = false,
+  onConnectFirestoreSync,
   onShowInAppReminder,
   isFocusMode = false,
   onToggleFocusMode,
@@ -131,8 +150,14 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   onOpenPeerLounge,
   selectedCareerId = 'master-ai',
   onSelectCareerId,
-  onOpenCareerRoadmap
+  onOpenCareerRoadmap,
+  externalDayTarget,
+  onActiveDayChange
 }) => {
+  const adaptiveAnalysis = React.useMemo(
+    () => computeAdaptiveReminder(streakCompletionTimestamps, language),
+    [streakCompletionTimestamps, language]
+  );
   const isMasterAi = !selectedCareerId || selectedCareerId === 'master-ai';
   const activeCareer = React.useMemo(
     () => (isMasterAi ? null : getCareerTrackById(selectedCareerId)),
@@ -286,17 +311,34 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
+  const appliedExternalDayNonceRef = React.useRef<number | null>(null);
+
   useEffect(() => {
     if (initialDay && initialDay >= 1) {
       setCurrentDay(initialDay);
     }
   }, [initialDay]);
 
-  // Update schedule when pace or selected career changes
+  // Update schedule when pace, selected career, or external deep-link target changes
   useEffect(() => {
     const careerKey = selectedCareerId || 'master-ai';
     const newSchedule = buildSchedule(careerKey, pace);
     setSchedule(newSchedule);
+
+    const hasPendingExternalDay =
+      externalDayTarget &&
+      externalDayTarget.careerId === careerKey &&
+      appliedExternalDayNonceRef.current !== externalDayTarget.nonce;
+
+    if (hasPendingExternalDay && externalDayTarget) {
+      appliedExternalDayNonceRef.current = externalDayTarget.nonce;
+      prevCareerIdRef.current = careerKey;
+      const clampedDay = Math.min(Math.max(1, externalDayTarget.dayNumber), newSchedule.length || 1);
+      setCurrentDay(clampedDay);
+      setShowAnswer(false);
+      return;
+    }
+
     if (prevCareerIdRef.current !== careerKey) {
       prevCareerIdRef.current = careerKey;
       setCurrentDay(1);
@@ -304,9 +346,19 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     } else if (currentDay > newSchedule.length) {
       setCurrentDay(1);
     }
-  }, [pace, selectedCareerId]);
+  }, [pace, selectedCareerId, externalDayTarget]);
 
   const activeTask = schedule.find((t) => t.dayNumber === currentDay) || schedule[0];
+
+  useEffect(() => {
+    if (!onActiveDayChange || !activeTask) return;
+    onActiveDayChange({
+      careerId: selectedCareerId || 'master-ai',
+      dayNumber: activeTask.dayNumber,
+      taskTitle: activeTask.title
+    });
+  }, [selectedCareerId, activeTask?.dayNumber, activeTask?.title]);
+
   const isDayCompleted = completedDays.includes(currentDay);
   const activeDaySavedEntry = savedDaysList.find((entry) => entry.dayNumber === activeTask.dayNumber);
   const activeFocusTipKey = `${selectedCareerId || 'master-ai'}:${activeTask.dayNumber}:${language}`;
@@ -1599,6 +1651,156 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                 </button>
               </div>
 
+              {/* Adaptive Timing Suggestion from Firestore Streak History */}
+              <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Wand2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 truncate">
+                      Adaptive Streak Timing
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(reminderConfig.adaptiveMode)}
+                    onClick={() => {
+                      const nextAdaptive = !reminderConfig.adaptiveMode;
+                      setReminderConfig((prev) => ({
+                        ...prev,
+                        adaptiveMode: nextAdaptive,
+                        ...(nextAdaptive && adaptiveAnalysis.hasSuggestion
+                          ? {
+                              time: adaptiveAnalysis.suggestedTime24h,
+                              lastAdaptiveAppliedAt: new Date().toISOString()
+                            }
+                          : {})
+                      }));
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border transition-colors cursor-pointer shrink-0 ${
+                      reminderConfig.adaptiveMode
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                    title="Automatically adjust reminder time from Firestore streak completion timestamps"
+                  >
+                    <span>{reminderConfig.adaptiveMode ? 'Auto-Adapt ON' : 'Auto-Adapt OFF'}</span>
+                  </button>
+                </div>
+
+                {/* Firestore Sync Indicator */}
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                    <Cloud
+                      className={`w-3 h-3 ${
+                        isFirestoreSynced ? 'text-emerald-500' : 'text-slate-400'
+                      }`}
+                    />
+                    <span>
+                      {isFirestoreSynced
+                        ? 'Firestore Streak History'
+                        : 'Local Streak History'}
+                    </span>
+                  </span>
+
+                  {!isFirestoreSynced && onConnectFirestoreSync && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void onConnectFirestoreSync();
+                      }}
+                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Sign in for Firestore
+                    </button>
+                  )}
+                </div>
+
+                {adaptiveAnalysis.hasSuggestion ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
+                          Optimal Next Session
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-base font-black font-mono tabular-nums text-slate-900 dark:text-white">
+                            {adaptiveAnalysis.suggestedTime12h}
+                          </span>
+                          <span className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                            {adaptiveAnalysis.windowLabel}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReminderConfig((prev) => ({
+                            ...prev,
+                            enabled: true,
+                            time: adaptiveAnalysis.suggestedTime24h,
+                            adaptiveMode: true,
+                            lastAdaptiveAppliedAt: new Date().toISOString()
+                          }))
+                        }
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                          reminderConfig.enabled &&
+                          reminderConfig.time === adaptiveAnalysis.suggestedTime24h
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                        }`}
+                      >
+                        {reminderConfig.enabled &&
+                        reminderConfig.time === adaptiveAnalysis.suggestedTime24h ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Check className="w-3 h-3" />
+                            <span>Active</span>
+                          </span>
+                        ) : (
+                          `Use ${adaptiveAnalysis.suggestedTime12h}`
+                        )}
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {adaptiveAnalysis.rationale}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 pt-1 border-t border-indigo-200/60 dark:border-indigo-800/40">
+                      <span className="tabular-nums">
+                        Peak finish: {adaptiveAnalysis.peakCompletionTime12h}
+                        {adaptiveAnalysis.sampleCount > 1
+                          ? ` (±${adaptiveAnalysis.consistencyMinutes}m)`
+                          : ''}
+                      </span>
+                      <span className="uppercase font-bold text-indigo-600 dark:text-indigo-400">
+                        {adaptiveAnalysis.confidence} · {adaptiveAnalysis.sampleCount}{' '}
+                        {adaptiveAnalysis.sampleCount === 1 ? 'log' : 'logs'}
+                      </span>
+                    </div>
+
+                    {adaptiveAnalysis.recentSamples.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {adaptiveAnalysis.recentSamples.slice(0, 4).map((sample) => (
+                          <span
+                            key={sample.iso}
+                            className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/80 border border-indigo-200/70 dark:border-indigo-800/50 text-[10px] font-mono tabular-nums text-slate-600 dark:text-slate-300"
+                          >
+                            {sample.dateLabel} · {sample.time12h}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {adaptiveAnalysis.rationale}
+                  </p>
+                )}
+              </div>
+
               {/* Schedule Time Input & Presets */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between text-xs">
@@ -1620,7 +1822,8 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   onChange={(e) =>
                     setReminderConfig((prev) => ({
                       ...prev,
-                      time: e.target.value || '19:30'
+                      time: e.target.value || '19:30',
+                      adaptiveMode: false
                     }))
                   }
                   className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1638,7 +1841,12 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                       key={preset.val}
                       type="button"
                       onClick={() =>
-                        setReminderConfig((prev) => ({ ...prev, time: preset.val, enabled: true }))
+                        setReminderConfig((prev) => ({
+                          ...prev,
+                          time: preset.val,
+                          enabled: true,
+                          adaptiveMode: false
+                        }))
                       }
                       className={`px-2 py-1 rounded-md font-mono transition-colors cursor-pointer ${
                         reminderConfig.time === preset.val

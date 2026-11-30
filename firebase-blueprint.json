@@ -25,6 +25,10 @@
         "currentStreak": { "type": "number" },
         "longestStreak": { "type": "number" },
         "lastCompletedDate": { "type": "string", "maxLength": 32 },
+        "streakCompletionTimestamps": {
+          "type": "array",
+          "description": "Bounded list (max 90) of ISO-8601 timestamps when daily streak completions occurred"
+        },
         "preferredPace": { "type": "string", "maxLength": 32 },
         "studyReminder": { "type": "object" },
         "updatedAt": { "type": "string" }

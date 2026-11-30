@@ -41,6 +41,8 @@ export interface StudyReminderConfig {
   daysOfWeek: number[]; // 0 (Sun) to 6 (Sat)
   lastNotifiedDate?: string; // YYYY-MM-DD
   gentleTone: boolean;
+  adaptiveMode?: boolean;
+  lastAdaptiveAppliedAt?: string;
 }
 
 export interface MonthMilestone {
@@ -218,4 +220,18 @@ export interface StreakState {
   lastCompletedDate: string; // YYYY-MM-DD
   historyDates: string[];
   celebratedMilestones: number[];
+  completionTimestamps?: string[]; // Bounded ISO-8601 timestamps synced with Firestore
 }
+
+export interface ScratchpadStudyContext {
+  tabId: string;
+  careerId: string;
+  careerTitle: string;
+  phaseId?: string;
+  phaseTitle?: string;
+  conceptId?: string;
+  conceptTitle?: string;
+  dayNumber?: number;
+  taskTitle?: string;
+}
+

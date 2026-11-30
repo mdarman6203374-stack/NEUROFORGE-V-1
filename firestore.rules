@@ -52,6 +52,7 @@ service cloud.firestore {
           'currentStreak',
           'longestStreak',
           'lastCompletedDate',
+          'streakCompletionTimestamps',
           'preferredPace',
           'studyReminder',
           'updatedAt'
@@ -63,6 +64,11 @@ service cloud.firestore {
         && (!('currentStreak' in data) || (data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000))
         && (!('longestStreak' in data) || (data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 10000))
         && (!('lastCompletedDate' in data) || (data.lastCompletedDate is string && data.lastCompletedDate.size() <= 32))
+        && (!('streakCompletionTimestamps' in data) || (
+          data.streakCompletionTimestamps is list
+          && data.streakCompletionTimestamps.size() <= 90
+          && (data.streakCompletionTimestamps.size() == 0 || (data.streakCompletionTimestamps[0] is string && data.streakCompletionTimestamps[0].size() <= 40))
+        ))
         && (!('preferredPace' in data) || (data.preferredPace is string && data.preferredPace.size() <= 32))
         && (!('studyReminder' in data) || (data.studyReminder is map))
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
