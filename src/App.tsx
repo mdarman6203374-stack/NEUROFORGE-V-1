@@ -31,6 +31,7 @@ import { StudyCoachView } from './components/StudyCoachView';
 import { TokenEconomicsView } from './components/TokenEconomicsView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { FocusModeMusicBar } from './components/FocusModeMusicBar';
+import { PersistentScratchpadDrawer } from './components/PersistentScratchpadDrawer';
 import { FocusMusicProvider } from './utils/focusMusicContext';
 import { useAuth } from './firebase/authContext';
 import { Language, SchedulePace, ProjectDetails, StreakMilestone, StreakState, StudyReminderConfig, LearnerTutorContext, ThemeMode, SunLocationInfo } from './types';
@@ -660,9 +661,7 @@ export default function App() {
   };
 
   const todayStr = new Date().toISOString().split('T')[0];
-  const isTodayCompleted =
-    streakState.historyDates.includes(todayStr) ||
-    completedDays.length >= streakState.currentStreak;
+  const isTodayCompleted = streakState.historyDates.includes(todayStr);
 
   const handleToggleTodayGoal = () => {
     if (isTodayCompleted) {
@@ -759,6 +758,7 @@ export default function App() {
               streakState={streakState}
               onToggleTodayGoal={handleToggleTodayGoal}
               isTodayCompleted={isTodayCompleted}
+              completedDaysCount={activeCompletedDays.length}
               onTriggerMilestoneCelebration={(milestone) => setActiveMilestoneCelebration(milestone)}
               selectedCareerId={selectedCareerId}
               onSelectCareerId={setSelectedCareerId}
@@ -1018,6 +1018,9 @@ export default function App() {
         )}
 
         {activeTab === 'token-economics' && <TokenEconomicsView language={language} />}
+
+        {/* Persistent Right-Side Study Scratchpad Drawer */}
+        <PersistentScratchpadDrawer language={language} activeTab={activeTab} />
       </main>
 
       {/* Footer (Hidden in Focus Mode) */}

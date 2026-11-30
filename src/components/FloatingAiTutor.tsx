@@ -16,6 +16,7 @@ interface QuickMessage {
   id: string;
   role: 'user' | 'model';
   content: string;
+  isLocalOnly?: boolean;
 }
 
 interface FloatingAiTutorProps {
@@ -50,6 +51,7 @@ export const FloatingAiTutor: React.FC<FloatingAiTutorProps> = ({
     {
       id: 'welcome-tutor',
       role: 'model',
+      isLocalOnly: true,
       content:
         learnerContext.language === 'hinglish'
           ? 'Hi! Main aapka 24/7 AI Tutor hoon. Koi bhi Python, ML, Transformer ya coding doubt turant poochhein!'
@@ -122,7 +124,6 @@ export const FloatingAiTutor: React.FC<FloatingAiTutorProps> = ({
     if ((e.target as HTMLElement).closest('button[data-no-drag="true"]')) {
       return;
     }
-    e.preventDefault();
     dragOriginRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -174,12 +175,16 @@ export const FloatingAiTutor: React.FC<FloatingAiTutorProps> = ({
     if (!overrideText) setInput('');
     setIsLoading(true);
 
+    const apiMessages = nextHistory
+      .filter((m) => !m.isLocalOnly && m.id !== 'welcome-tutor' && !m.id.startsWith('q-err-'))
+      .map((m) => ({ role: m.role, content: m.content }));
+
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+          messages: apiMessages,
           model: 'gemini-4-hydrogen',
           enableSearchGrounding: false,
           userRole: 'socratic-tutor',
@@ -207,6 +212,7 @@ export const FloatingAiTutor: React.FC<FloatingAiTutorProps> = ({
         {
           id: `q-err-${Date.now()}`,
           role: 'model',
+          isLocalOnly: true,
           content: `Could not reach 24/7 AI Tutor: ${err?.message || 'Unknown error'}`
         }
       ]);

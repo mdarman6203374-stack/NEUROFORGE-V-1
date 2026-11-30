@@ -47,6 +47,7 @@ import {
   PomodoroLiveStatus,
   FocusTaskTarget
 } from './PomodoroTimer';
+import { StudyCountdownTimer } from './StudyCountdownTimer';
 import { FocusModePomodoroTimer } from './FocusModePomodoroTimer';
 import { AmbientNoisePlayer } from './AmbientNoisePlayer';
 import { FocusMusicPlayer } from './FocusMusicPlayer';
@@ -1159,6 +1160,13 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               onOpenMemoryLab={onNavigateMemoryLab}
             />
           )}
+
+          {/* Simple Custom Study Session Countdown Timer with Audible Completion Alert */}
+          <StudyCountdownTimer
+            language={language}
+            dayNumber={activeTask.dayNumber}
+            taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
+          />
 
           {/* Day Navigation Toolbar */}
           <div className="flex items-center justify-between gap-4 p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">

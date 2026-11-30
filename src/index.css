@@ -42,3 +42,50 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(107, 114, 128, 0.7);
 }
+
+/* Subtle Daily Goal Ring completion confetti burst */
+@keyframes daily-goal-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.95;
+    transform: translate(calc(-50% + var(--confetti-x, 0px)), calc(-50% + var(--confetti-y, 0px))) scale(1) rotate(var(--confetti-rot, 120deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--confetti-x, 0px)), calc(-50% + var(--confetti-y, 0px) + 7px)) scale(0.55) rotate(calc(var(--confetti-rot, 120deg) + 65deg));
+  }
+}
+
+@keyframes daily-goal-ring-ripple {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+.daily-goal-confetti-piece {
+  animation: daily-goal-confetti-burst 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.daily-goal-ring-ripple {
+  animation: daily-goal-ring-ripple 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-goal-confetti-piece,
+  .daily-goal-ring-ripple {
+    animation: none;
+    opacity: 0;
+  }
+}
+

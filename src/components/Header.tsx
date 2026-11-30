@@ -34,6 +34,7 @@ import {
 import { Language, StreakMilestone, StreakState, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
 import { StreakTracker } from './StreakTracker';
+import { DailyGoalRing } from './DailyGoalRing';
 import { SettingsMenu } from './SettingsMenu';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../firebase/authContext';
@@ -56,6 +57,7 @@ interface HeaderProps {
   streakState: StreakState;
   onToggleTodayGoal: () => void;
   isTodayCompleted: boolean;
+  completedDaysCount?: number;
   onTriggerMilestoneCelebration: (milestone: StreakMilestone) => void;
   selectedCareerId?: string;
   onSelectCareerId?: (careerId: string) => void;
@@ -281,6 +283,7 @@ export const Header: React.FC<HeaderProps> = ({
   streakState,
   onToggleTodayGoal,
   isTodayCompleted,
+  completedDaysCount = 0,
   onTriggerMilestoneCelebration,
   selectedCareerId = 'master-ai',
   onSelectCareerId,
@@ -293,7 +296,25 @@ export const Header: React.FC<HeaderProps> = ({
   } = useAuth();
 
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const [showDailyGoalRing, setShowDailyGoalRing] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('tensorplay_show_daily_goal_ring_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const headerRef = useRef<HTMLElement | null>(null);
+
+  const handleToggleDailyGoalRing = () => {
+    setShowDailyGoalRing((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('tensorplay_show_daily_goal_ring_v1', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Close 3-lines menu on Escape or click outside
   useEffect(() => {
@@ -395,8 +416,26 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Zone 3: Streak + Auth + Language + Theme + Export */}
+        {/* Zone 3: Daily Goal Ring + Streak + Auth + Language + Theme + Export */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Optional Non-Intrusive Daily Goal Progress Ring */}
+          {showDailyGoalRing && (
+            <DailyGoalRing
+              isTodayCompleted={isTodayCompleted}
+              onToggleTodayGoal={onToggleTodayGoal}
+              currentStreak={streakState.currentStreak}
+              completedDaysCount={completedDaysCount}
+              language={language}
+              onOpenDailyPlanner={() => handleSelectNav('daily-planner')}
+              onHideRing={() => {
+                setShowDailyGoalRing(false);
+                try {
+                  localStorage.setItem('tensorplay_show_daily_goal_ring_v1', 'false');
+                } catch {}
+              }}
+            />
+          )}
+
           {/* Daily Streak Tracker */}
           <StreakTracker
             streakState={streakState}
@@ -507,6 +546,8 @@ export const Header: React.FC<HeaderProps> = ({
             onResetLocationToTimezone={onResetLocationToTimezone}
             language={language}
             setLanguage={setLanguage}
+            showDailyGoalRing={showDailyGoalRing}
+            onToggleDailyGoalRing={handleToggleDailyGoalRing}
           />
 
           {/* PWA Install / Offline Mode Trigger */}

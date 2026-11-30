@@ -28,6 +28,7 @@ interface Message {
   timestamp: string;
   modelUsed?: string;
   sources?: Array<{ title: string; url: string }>;
+  isLocalOnly?: boolean;
 }
 
 interface GeminiChatbotViewProps {
@@ -49,6 +50,7 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
       {
         id: 'init-1',
         role: 'model',
+        isLocalOnly: true,
         content:
           language === 'hinglish'
             ? 'Namaste! Main hoon aapka 24/7 AI Tutor (NeuroMentor). Main aapko Mathematics, Transformers, Production RAG, Multi-Agent Swarms, aur coding challenges mein din-raat guide karne ke liye ready hoon. Koi bhi concept, bug, ya interview doubt poochhein!'
@@ -69,23 +71,26 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const loadedCloudKeyRef = useRef<string | null>(null);
   const cloudSessionId = user ? `tutor_${user.uid}` : 'tutor_guest';
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Load persisted tutor messages from Firestore when signed in & Cloud DB mode active
+  // Load persisted tutor messages from Firestore once per signed-in cloud session
   useEffect(() => {
-    if (user && dbMode === 'firestore-cloud') {
-      loadTutorMessages(cloudSessionId)
-        .then((cloudMsgs) => {
-          if (cloudMsgs && cloudMsgs.length > 0) {
-            setMessages(cloudMsgs);
-          }
-        })
-        .catch(() => {});
-    }
+    const syncKey = user && dbMode === 'firestore-cloud' ? `${cloudSessionId}:${dbMode}` : null;
+    if (!syncKey || loadedCloudKeyRef.current === syncKey) return;
+    loadedCloudKeyRef.current = syncKey;
+
+    loadTutorMessages(cloudSessionId)
+      .then((cloudMsgs) => {
+        if (cloudMsgs && cloudMsgs.length > 0) {
+          setMessages(cloudMsgs);
+        }
+      })
+      .catch(() => {});
   }, [user, dbMode, cloudSessionId, loadTutorMessages]);
 
   useEffect(() => {
@@ -116,10 +121,12 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
     }
 
     try {
-      const conversationPayload = newMessages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
+      const conversationPayload = newMessages
+        .filter((m) => !m.isLocalOnly && m.id !== 'init-1' && !m.id.startsWith('err-'))
+        .map((m) => ({
+          role: m.role,
+          content: m.content,
+        }));
 
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -159,6 +166,7 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
       const errorMessage: Message = {
         id: `err-${Date.now()}`,
         role: 'model',
+        isLocalOnly: true,
         content: `Error: ${err.message || 'Unable to connect to Gemini API. Please verify server connection.'}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
@@ -178,6 +186,7 @@ export const GeminiChatbotView: React.FC<GeminiChatbotViewProps> = ({
       {
         id: 'init-1',
         role: 'model' as const,
+        isLocalOnly: true,
         content: '24/7 AI Tutor chat reset. How can I assist your AI Engineering studies today?',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         modelUsed: selectedModel,

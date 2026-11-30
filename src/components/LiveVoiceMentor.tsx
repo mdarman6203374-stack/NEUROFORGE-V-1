@@ -105,6 +105,10 @@ export const LiveVoiceMentor: React.FC<LiveVoiceMentorProps> = ({ language }) =>
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       inputAudioCtxRef.current = new AudioCtx({ sampleRate: 16000 });
       outputAudioCtxRef.current = new AudioCtx({ sampleRate: 24000 });
+      await Promise.all([
+        inputAudioCtxRef.current.state === 'suspended' ? inputAudioCtxRef.current.resume() : Promise.resolve(),
+        outputAudioCtxRef.current.state === 'suspended' ? outputAudioCtxRef.current.resume() : Promise.resolve(),
+      ]);
 
       // 2. Request mic access
       const stream = await navigator.mediaDevices.getUserMedia({

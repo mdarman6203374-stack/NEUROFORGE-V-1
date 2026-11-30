@@ -10,6 +10,7 @@ import {
   Languages,
   Check,
   Loader2,
+  Target,
 } from 'lucide-react';
 import { Language, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
@@ -24,6 +25,8 @@ interface SettingsMenuProps {
   onResetLocationToTimezone: () => void;
   language: Language;
   setLanguage: (lang: Language) => void;
+  showDailyGoalRing: boolean;
+  onToggleDailyGoalRing: () => void;
 }
 
 const THEME_OPTIONS: Array<{
@@ -73,6 +76,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   onResetLocationToTimezone,
   language,
   setLanguage,
+  showDailyGoalRing,
+  onToggleDailyGoalRing,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
@@ -268,6 +273,41 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 {gpsError}
               </p>
             )}
+          </div>
+
+          {/* Daily Goal Ring Toggle Row */}
+          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 gap-3">
+            <div className="flex items-start gap-2 min-w-0">
+              <Target className="w-3.5 h-3.5 text-emerald-500 mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Daily Goal Ring
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {language === 'hinglish'
+                    ? 'Header mein daily goal ring dikhayein'
+                    : 'Show completion ring in header'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showDailyGoalRing}
+              aria-label="Toggle Daily Goal progress ring in header"
+              onClick={onToggleDailyGoalRing}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                showDailyGoalRing
+                  ? 'bg-emerald-500'
+                  : 'bg-slate-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                  showDailyGoalRing ? 'translate-x-4.5' : 'translate-x-1'
+                }`}
+              />
+            </button>
           </div>
 
           {/* Language Preference Row */}

@@ -104,35 +104,87 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       roleSystemInstruction += `\nRole Focus: Technical Interviewer. Grill the student on AI Engineering concepts, ask follow-up questions on trade-offs (e.g. latency vs. quality, quantization loss, attention complexity), and critique their answers constructively.`;
     } else if (userRole === 'code-architect') {
       roleSystemInstruction += `\nRole Focus: System & Code Architect. Focus on robust production code, scalable architecture diagrams (ASCII/Markdown), latency optimization, and memory constraints.`;
+    } else if (userRole === 'general') {
+      roleSystemInstruction += `\nRole Focus: Principal AI Mentor. Provide thorough, structured first-principles answers with clear intuition, equations, and code.`;
     }
 
     if (learnerContext && typeof learnerContext === 'object') {
       roleSystemInstruction += `\n\nStudent Progress Context:\n- Preferred Language: ${learnerContext.language || 'hinglish'}\n- Active Study Timeline: ${learnerContext.pace || '20-months'}\n- Completed Concepts: ${learnerContext.completedConceptsCount ?? 0} / ${learnerContext.totalConceptsCount ?? 0}\n- Completed Days: ${learnerContext.completedDaysCount ?? 0}\n- Current Streak: ${learnerContext.currentStreak ?? 0} days`;
     }
 
-    // Build contents history for multi-turn chat
-    const contents = messages.map((m: { role: string; content: string }) => ({
-      role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: String(m.content || '') }],
+    // Normalize & sanitize conversation turns so Gemini always receives valid alternating user/model turns starting with user
+    const rawNormalized = messages
+      .map((m: { role?: string; content?: string; isLocalOnly?: boolean }) => {
+        if (m?.isLocalOnly) return null;
+        const text = String(m?.content || '').trim();
+        if (!text) return null;
+        return {
+          role: m.role === 'model' ? ('model' as const) : ('user' as const),
+          text,
+        };
+      })
+      .filter((item): item is { role: 'user' | 'model'; text: string } => Boolean(item));
+
+    // Strip leading 'model' greeting messages so contents always starts with a 'user' turn
+    while (rawNormalized.length > 0 && rawNormalized[0].role === 'model') {
+      rawNormalized.shift();
+    }
+
+    if (rawNormalized.length === 0) {
+      res.status(400).json({ error: 'At least one user message is required.' });
+      return;
+    }
+
+    // Merge consecutive same-role messages and cap at last 24 turns
+    const mergedTurns: Array<{ role: 'user' | 'model'; text: string }> = [];
+    for (const turn of rawNormalized.slice(-24)) {
+      const prev = mergedTurns[mergedTurns.length - 1];
+      if (prev && prev.role === turn.role) {
+        prev.text = `${prev.text}\n\n${turn.text}`;
+      } else {
+        mergedTurns.push({ ...turn });
+      }
+    }
+
+    const contents = mergedTurns.map((m) => ({
+      role: m.role,
+      parts: [{ text: m.text }],
     }));
 
-    // Attempt sequence avoids search-grounding quota blockers while preserving best available model
-    const attempts: Array<{ modelName: string; useSearch: boolean }> = [];
+    // Build deduplicated fallback sequence with thinking & search safeguards
+    const rawAttempts: Array<{ modelName: string; useSearch: boolean; useThinking: boolean }> = [];
+    const wantThinking = highThinking !== false;
     if (enableSearchGrounding && selectedModel === 'gemini-4-hydrogen') {
-      attempts.push({ modelName: 'gemini-4-hydrogen', useSearch: true });
+      rawAttempts.push({ modelName: 'gemini-4-hydrogen', useSearch: true, useThinking: wantThinking });
     }
-    attempts.push({ modelName: selectedModel, useSearch: false });
+    rawAttempts.push({
+      modelName: selectedModel,
+      useSearch: false,
+      useThinking: selectedModel === 'gemini-4-hydrogen' && wantThinking,
+    });
+    if (selectedModel === 'gemini-4-hydrogen' && wantThinking) {
+      rawAttempts.push({ modelName: 'gemini-4-hydrogen', useSearch: false, useThinking: false });
+    }
     if (selectedModel !== 'gemini-3.1-flash-lite') {
-      attempts.push({ modelName: 'gemini-3.1-flash-lite', useSearch: false });
+      rawAttempts.push({ modelName: 'gemini-3.1-flash-lite', useSearch: false, useThinking: false });
     } else {
-      attempts.push({ modelName: 'gemini-4-hydrogen', useSearch: false });
+      rawAttempts.push({ modelName: 'gemini-4-hydrogen', useSearch: false, useThinking: false });
     }
+
+    const seenKeys = new Set<string>();
+    const attempts = rawAttempts.filter((a) => {
+      const key = `${a.modelName}:${a.useSearch}:${a.useThinking}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
 
     let response: any = null;
     let modelUsed = selectedModel;
     let lastError: any = null;
 
-    for (const attempt of attempts) {
+    for (let i = 0; i < attempts.length; i++) {
+      const attempt = attempts[i];
       try {
         const config: any = {
           systemInstruction: roleSystemInstruction,
@@ -140,7 +192,7 @@ app.post('/api/chat', async (req: Request, res: Response) => {
         if (attempt.useSearch) {
           config.tools = [{ googleSearch: {} }];
         }
-        if (attempt.modelName === 'gemini-4-hydrogen' && highThinking !== false) {
+        if (attempt.modelName === 'gemini-4-hydrogen' && attempt.useThinking) {
           config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
         }
 
@@ -156,17 +208,24 @@ app.post('/api/chat', async (req: Request, res: Response) => {
         const msg = String(err?.message || err || '');
         const isQuotaOrRate = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
         console.warn(
-          `Gemini attempt failed (${attempt.modelName}, search=${attempt.useSearch}):`,
+          `Gemini attempt failed (${attempt.modelName}, search=${attempt.useSearch}, thinking=${attempt.useThinking}):`,
           isQuotaOrRate ? '429 RESOURCE_EXHAUSTED' : msg
         );
-        // Brief pause before next fallback attempt
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        if (i < attempts.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 300 * (i + 1)));
+        }
       }
     }
 
     if (!response) {
       const errMsg = String(lastError?.message || 'Gemini API request failed');
       const isQuota = errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED');
+      const isAuth =
+        errMsg.includes('403') ||
+        errMsg.includes('400') ||
+        errMsg.includes('PERMISSION_DENIED') ||
+        errMsg.includes('API_KEY_INVALID') ||
+        errMsg.includes('API key');
       if (isQuota) {
         res.status(429).json({
           error:
@@ -175,8 +234,16 @@ app.post('/api/chat', async (req: Request, res: Response) => {
         });
         return;
       }
+      if (isAuth) {
+        res.status(403).json({
+          error:
+            'Gemini API key permission issue. Please verify your API key in Settings > Secrets.',
+          code: 'PERMISSION_DENIED',
+        });
+        return;
+      }
       res.status(502).json({
-        error: 'Unable to get a response from the AI Tutor right now. Please try again in a moment.',
+        error: `Unable to reach the AI Tutor right now (${errMsg.slice(0, 140)}). Please try again.`,
       });
       return;
     }
@@ -2963,6 +3030,32 @@ async function startServer() {
   wss.on('connection', async (clientWs) => {
     console.log('Client connected to Gemini Live voice stream');
     let session: any = null;
+    let closedEarly = false;
+    const pendingAudioChunks: string[] = [];
+
+    clientWs.on('message', (data) => {
+      try {
+        const parsed = JSON.parse(data.toString());
+        if (parsed.audio) {
+          if (session) {
+            session.sendRealtimeInput({
+              audio: { data: parsed.audio, mimeType: 'audio/pcm;rate=16000' },
+            });
+          } else if (pendingAudioChunks.length < 30) {
+            pendingAudioChunks.push(parsed.audio);
+          }
+        }
+      } catch (err) {
+        console.error('Error processing live audio payload:', err);
+      }
+    });
+
+    clientWs.on('close', () => {
+      closedEarly = true;
+      try {
+        session?.close?.();
+      } catch {}
+    });
 
     try {
       session = await (ai as any).live.connect({
@@ -2976,6 +3069,7 @@ async function startServer() {
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
+            if (clientWs.readyState !== 1) return;
             for (const part of message.serverContent?.modelTurn?.parts ?? []) {
               if (part.inlineData?.data) {
                 clientWs.send(JSON.stringify({ audio: part.inlineData.data }));
@@ -2988,28 +3082,34 @@ async function startServer() {
         },
       });
 
-      clientWs.on('message', (data) => {
-        try {
-          const parsed = JSON.parse(data.toString());
-          if (parsed.audio && session) {
-            session.sendRealtimeInput({
-              audio: { data: parsed.audio, mimeType: 'audio/pcm;rate=16000' },
-            });
-          }
-        } catch (err) {
-          console.error('Error processing live audio payload:', err);
-        }
-      });
-
-      clientWs.on('close', () => {
+      if (closedEarly) {
         try {
           session?.close?.();
         } catch {}
-      });
+        return;
+      }
+
+      // Flush any audio buffered while Live session was handshaking
+      while (pendingAudioChunks.length > 0 && session) {
+        const chunk = pendingAudioChunks.shift();
+        if (chunk) {
+          session.sendRealtimeInput({
+            audio: { data: chunk, mimeType: 'audio/pcm;rate=16000' },
+          });
+        }
+      }
+
+      if (clientWs.readyState === 1) {
+        clientWs.send(JSON.stringify({ ready: true }));
+      }
     } catch (err: any) {
       console.error('Failed to initialize Gemini Live session:', err);
-      clientWs.send(JSON.stringify({ error: err.message || 'Failed to start Live session' }));
-      clientWs.close();
+      if (clientWs.readyState === 1) {
+        clientWs.send(
+          JSON.stringify({ error: err?.message || 'Failed to start Live Voice Mentor session' })
+        );
+        clientWs.close();
+      }
     }
   });
 
