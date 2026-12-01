@@ -49,7 +49,7 @@ import {
   PomodoroLiveStatus,
   FocusTaskTarget
 } from './PomodoroTimer';
-import { StudyCountdownTimer } from './StudyCountdownTimer';
+import { StudyCountdownTimer, RoutineBlockId } from './StudyCountdownTimer';
 import { FocusModePomodoroTimer } from './FocusModePomodoroTimer';
 import { AmbientNoisePlayer } from './AmbientNoisePlayer';
 import { FocusMusicPlayer } from './FocusMusicPlayer';
@@ -62,7 +62,9 @@ import {
   RebalancePlanState,
   loadRebalancePlan,
   computeAndSaveRebalancePlan,
-  clearRebalancePlan
+  clearRebalancePlan,
+  computeTimeBudgetDeficit,
+  getPaceDailyTargetMinutes
 } from '../utils/workflowFeatures';
 import {
   BrowserNotificationPermission,
@@ -188,6 +190,11 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   const [rebalancePlan, setRebalancePlan] = useState<RebalancePlanState | null>(() =>
     loadRebalancePlan()
   );
+  const [studyLogTick, setStudyLogTick] = useState<number>(0);
+  const [timerBlockRequest, setTimerBlockRequest] = useState<{
+    blockId: RoutineBlockId;
+    nonce: number;
+  } | null>(null);
   const [isQuickNoteOpen, setIsQuickNoteOpen] = useState<boolean>(false);
   const [savedDaysList, setSavedDaysList] = useState<SavedScratchpadEntry[]>(() =>
     collectSavedScratchpadNotes()
@@ -236,14 +243,32 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     const refreshSavedNotes = () => {
       setSavedDaysList(collectSavedScratchpadNotes());
     };
+    const refreshStudyLogs = () => {
+      setStudyLogTick((t) => t + 1);
+    };
     refreshSavedNotes();
     window.addEventListener('neuroforge-scratchpad-updated', refreshSavedNotes);
     window.addEventListener('storage', refreshSavedNotes);
+    window.addEventListener('tensorplay-study-log-updated', refreshStudyLogs);
     return () => {
       window.removeEventListener('neuroforge-scratchpad-updated', refreshSavedNotes);
       window.removeEventListener('storage', refreshSavedNotes);
+      window.removeEventListener('tensorplay-study-log-updated', refreshStudyLogs);
     };
   }, [isQuickNoteOpen]);
+
+  const dailyTargetMins = getPaceDailyTargetMinutes(pace);
+
+  const deficitReport = React.useMemo(
+    () =>
+      computeTimeBudgetDeficit(
+        pace,
+        streakCompletionTimestamps,
+        completedDays.length,
+        currentDay
+      ),
+    [pace, streakCompletionTimestamps, completedDays.length, currentDay, studyLogTick]
+  );
 
   // Close Quick-Note sidebar with Escape without colliding with Focus Mode Escape listener
   useEffect(() => {
@@ -854,41 +879,76 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             </div>
           </div>
 
-          {/* Smarter Workflow Controls: Missed-Day Auto-Rescheduler + Weekly AI Progress Digest */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowRebalancePanel((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
-                  rebalancePlan
-                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5 text-amber-500" />
-                <span>
-                  {rebalancePlan
-                    ? `Catch-Up Active (${rebalancePlan.missedDaysCount}d shifted)`
-                    : 'Missed Days? Auto-Rebalance'}
-                </span>
-              </button>
+          {/* Smarter Workflow Controls: Automatic Time-Budget Rebalancer + Weekly AI Progress Digest */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            {deficitReport.needsRebalance && !rebalancePlan && (
+              <div className="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-300/80 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>{deficitReport.headline}</span>
+                  </div>
+                  <p className="text-amber-800 dark:text-amber-300/90">
+                    {deficitReport.summary}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const catchupDays = deficitReport.recommendedCatchupDays;
+                    setMissedDaysInput(catchupDays);
+                    const plan = computeAndSaveRebalancePlan(
+                      pace,
+                      schedule,
+                      completedDays,
+                      currentDay,
+                      catchupDays
+                    );
+                    setRebalancePlan(plan);
+                    setShowRebalancePanel(true);
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Rebalance Schedule (Keep Streak)
+                </button>
+              </div>
+            )}
 
-              <button
-                type="button"
-                onClick={() => setIsWeeklyDigestOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer"
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span>Sunday Progress Digest</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRebalancePanel((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    rebalancePlan
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-amber-500" />
+                  <span>
+                    {rebalancePlan
+                      ? `Catch-Up Active (${rebalancePlan.missedDaysCount}d redistributed)`
+                      : 'Time-Budget Rebalancer'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsWeeklyDigestOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Sunday Progress Digest</span>
+                </button>
+              </div>
+
+              <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                {rebalancePlan
+                  ? `${rebalancePlan.preservedTimelineLabel} · Streak Intact`
+                  : `Today ${deficitReport.todayLoggedMins}m / ${deficitReport.targetDailyMins}m target`}
+              </span>
             </div>
-
-            <span className="text-[11px] font-mono text-slate-400">
-              {rebalancePlan
-                ? rebalancePlan.preservedTimelineLabel
-                : 'Adaptive Weekend Catch-Up Ready'}
-            </span>
           </div>
 
           {showRebalancePanel && (
@@ -1213,11 +1273,14 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             />
           )}
 
-          {/* Simple Custom Study Session Countdown Timer with Audible Completion Alert */}
+          {/* Focus Timer Synced to Routine Block Presets with Completion Chime & Budget Logging */}
           <StudyCountdownTimer
             language={language}
             dayNumber={activeTask.dayNumber}
             taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
+            dailyTargetMins={dailyTargetMins}
+            externalPresetRequest={timerBlockRequest}
+            onSessionLogged={() => setStudyLogTick((t) => t + 1)}
           />
 
           {/* Day Navigation Toolbar */}
@@ -1363,28 +1426,38 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                     </div>
                     <div className="font-semibold text-slate-900 dark:text-white text-xs">01. Concept & Video</div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                      Hindi playlist lecture & active notes
+                      Lecture concepts & active notes
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleStart25MinBlock('concept')}
+                    onClick={() => setTimerBlockRequest({ blockId: 'concept', nonce: Date.now() })}
                     className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-md transition-colors cursor-pointer"
                   >
                     <Play className="w-3 h-3 fill-current" />
-                    <span>Start 25m</span>
+                    <span>Run Block</span>
                   </button>
                 </div>
 
-                <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                    <span>REST</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{breakMins}m</span>
+                <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 flex flex-col justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      <span>REST</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">{breakMins}m</span>
+                    </div>
+                    <div className="font-semibold text-slate-900 dark:text-white text-xs">Active Rest Break</div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                      Hydration, relax eyes & stretch
+                    </p>
                   </div>
-                  <div className="font-semibold text-slate-900 dark:text-white text-xs">Active Rest Break</div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                    Hydration, relax eyes & stretch
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTimerBlockRequest({ blockId: 'rest', nonce: Date.now() })}
+                    className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-md transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>Run Rest</span>
+                  </button>
                 </div>
 
                 <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 flex flex-col justify-between gap-2">
@@ -1400,11 +1473,11 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleStart25MinBlock('code')}
+                    onClick={() => setTimerBlockRequest({ blockId: 'coding', nonce: Date.now() })}
                     className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-md transition-colors cursor-pointer"
                   >
                     <Play className="w-3 h-3 fill-current" />
-                    <span>Start 25m</span>
+                    <span>Run Block</span>
                   </button>
                 </div>
 
@@ -1421,11 +1494,11 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleStart25MinBlock('quiz')}
+                    onClick={() => setTimerBlockRequest({ blockId: 'quiz', nonce: Date.now() })}
                     className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 rounded-md transition-colors cursor-pointer"
                   >
                     <Play className="w-3 h-3 fill-current" />
-                    <span>Start 25m</span>
+                    <span>Run Block</span>
                   </button>
                 </div>
               </div>

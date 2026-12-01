@@ -951,6 +951,7 @@ export default function App() {
           <TwentyMonthMasterPlanView
             language={language}
             pace={pace}
+            completedDays={activeCompletedDays}
             onSelectPace={setPace}
             onNavigateToDay={(dayNumber, targetPace) => {
               if (targetPace) {

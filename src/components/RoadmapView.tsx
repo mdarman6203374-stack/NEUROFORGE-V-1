@@ -21,7 +21,9 @@ import {
   HelpCircle,
   Compass,
   Calendar,
-  Youtube
+  Youtube,
+  Network,
+  ListTree
 } from 'lucide-react';
 import { ROADMAP_PHASES } from '../data/roadmapData';
 import {
@@ -33,6 +35,7 @@ import {
 import { ProjectDetails, Language, RoadmapPhase, ConceptItem } from '../types';
 import { LearningProgressDashboard } from './LearningProgressDashboard';
 import { ConceptQuickQuizModal } from './ConceptQuickQuizModal';
+import { RoadmapForceGraph } from './RoadmapForceGraph';
 import { generateRoadmapPdf } from '../utils/pdfGenerator';
 import confetti from 'canvas-confetti';
 
@@ -109,6 +112,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllPhaseConcepts, setShowAllPhaseConcepts] = useState(false);
   const [searchViewMode, setSearchViewMode] = useState<'phase' | 'all'>('phase');
+  const [roadmapLayoutMode, setRoadmapLayoutMode] = useState<'structured' | 'graph'>('structured');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [pdfDownloaded, setPdfDownloaded] = useState(false);
   const prevCareerIdRef = useRef<string>(selectedCareerId);
@@ -707,51 +711,98 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           })}
         </div>
 
-        {/* If searching: Mode switcher button (Phase View vs Unified All Results View) */}
-        {queryLower && allMatchingConcepts.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setSearchViewMode('phase')}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-                  searchViewMode === 'phase'
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                Phase-by-Phase View
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchViewMode('all')}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  searchViewMode === 'all'
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>All {allMatchingConcepts.length} Matched Concepts (Unified)</span>
-              </button>
-            </div>
-
+        {/* View Mode Switcher: Structured Phases vs Force-Directed Graph */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 gap-1">
             <button
               type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setShowAllPhaseConcepts(false);
-              }}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              onClick={() => setRoadmapLayoutMode('structured')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                roadmapLayoutMode === 'structured'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              Reset Search
+              <ListTree className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Structured Phase View</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoadmapLayoutMode('graph')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                roadmapLayoutMode === 'graph'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Force Graph View</span>
             </button>
           </div>
-        )}
+
+          {queryLower && allMatchingConcepts.length > 0 && roadmapLayoutMode === 'structured' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSearchViewMode('phase')}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+                    searchViewMode === 'phase'
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Phase-by-Phase View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchViewMode('all')}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    searchViewMode === 'all'
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>All {allMatchingConcepts.length} Matched Concepts (Unified)</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setShowAllPhaseConcepts(false);
+                }}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              >
+                Reset Search
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Main Roadmap Content or Search Empty State */}
-      {filteredPhases.length === 0 ? (
+      {/* Main Roadmap Content: Force Graph OR Structured View */}
+      {roadmapLayoutMode === 'graph' ? (
+        <RoadmapForceGraph
+          activePhases={activePhases}
+          completedConcepts={completedConcepts}
+          selectedCareerId={selectedCareerId}
+          selectedPhaseId={selectedPhase.id}
+          selectedConceptId={activeSelectedConcept?.id || ''}
+          searchQuery={searchQuery}
+          language={language}
+          onSelectPhase={(phaseId) => setSelectedPhaseId(phaseId)}
+          onSelectConcept={(conceptId, phaseId) => {
+            setSelectedPhaseId(phaseId);
+            setSelectedConceptId(conceptId);
+          }}
+          onToggleConcept={handleToggle}
+          onOpenQuickQuiz={handleOpenQuickQuiz}
+          onSelectCareerId={onSelectCareerId}
+        />
+      ) : filteredPhases.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
             <Search className="w-6 h-6" />

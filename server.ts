@@ -2999,11 +2999,94 @@ Style: ${langDirective}`;
 });
 
 /**
+ * Interactive Math & Tensor Step-Checker (/api/prep/step-check)
+ * Evaluates pasted derivations or tensor shapes and returns targeted Socratic hints ONLY (no immediate full solution).
+ */
+app.post('/api/prep/step-check', async (req: Request, res: Response) => {
+  try {
+    const {
+      monthNumber = 2,
+      challengeTitle = '',
+      problemPrompt = '',
+      userSteps = '',
+      language = 'english',
+    } = req.body || {};
+
+    if (!String(userSteps).trim()) {
+      res.status(400).json({ error: 'userSteps is required' });
+      return;
+    }
+
+    const langDirective =
+      language === 'hinglish'
+        ? 'Write clear technical feedback in crisp Hinglish (math/tensor symbols in English + intuitive Roman Hindi hints).'
+        : 'Write crisp senior ML coaching feedback in English.';
+
+    const prompt = `A learner in Month ${monthNumber} is checking their intermediate mathematical derivation or tensor shape steps.
+
+Challenge: ${String(challengeTitle).slice(0, 200)}
+Problem: ${String(problemPrompt).slice(0, 800)}
+
+Learner's Pasted Intermediate Steps / Tensor Shapes:
+"""
+${String(userSteps).slice(0, 2000)}
+"""
+
+STRICT PEDAGOGICAL RULES:
+1. Inspect every step/shape the learner wrote and identify specifically where their algebra, chain rule, axis, broadcasting, or VRAM factor is valid or off.
+2. NEVER dump the complete final derived answer or solved numeric total immediately — guide them with targeted Socratic hints so they finish the step themselves.
+3. Return JSON with:
+   - status: "on-track" | "needs-adjustment" | "incomplete"
+   - diagnosis: 1-2 sentences evaluating their exact pasted steps
+   - targetedHints: 2-3 short, actionable hints pointing to the exact step/axis/factor to inspect next
+   - nextCheckQuestion: 1 focused verification question for the learner to answer next
+4. ${langDirective}`;
+
+    const { parsed, modelUsed } = await runGeminiJsonWithHighThinking(
+      'You are an AI Engineering Math & Tensor Mentor giving targeted Socratic hints without spoiling the full solution.',
+      prompt,
+      {
+        type: Type.OBJECT,
+        properties: {
+          status: { type: Type.STRING },
+          diagnosis: { type: Type.STRING },
+          targetedHints: { type: Type.ARRAY, items: { type: Type.STRING } },
+          nextCheckQuestion: { type: Type.STRING },
+        },
+        required: ['status', 'diagnosis', 'targetedHints', 'nextCheckQuestion'],
+      }
+    );
+
+    const normalizedStatus =
+      parsed.status === 'on-track' || parsed.status === 'incomplete'
+        ? parsed.status
+        : 'needs-adjustment';
+
+    res.json({
+      ok: true,
+      modelUsed,
+      feedback: {
+        status: normalizedStatus,
+        diagnosis: String(parsed.diagnosis || ''),
+        targetedHints: Array.isArray(parsed.targetedHints)
+          ? parsed.targetedHints.map(String).slice(0, 4)
+          : [],
+        nextCheckQuestion: String(parsed.nextCheckQuestion || ''),
+      },
+    });
+  } catch (err: any) {
+    console.error('Prep Step-Check Error:', err);
+    handleGeminiRouteError(res, err, 'Unable to check your steps via AI right now.');
+  }
+});
+
+/**
  * Health check endpoint
  */
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+
 
 // Setup Vite middleware in dev or static serving in production
 async function startServer() {
