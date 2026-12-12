@@ -36,6 +36,7 @@ import { ComputedSunTimes } from '../utils/sunTimes';
 import { StreakTracker } from './StreakTracker';
 import { DailyGoalRing } from './DailyGoalRing';
 import { SettingsMenu } from './SettingsMenu';
+import { TotpAuthenticatorModal } from './TotpAuthenticatorModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../firebase/authContext';
 import { ALL_40_TECH_CAREERS, CAREER_TRACK_CATEGORIES } from '../data/techCareersCatalog';
@@ -296,6 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
   } = useAuth();
 
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const [isTotpModalOpen, setIsTotpModalOpen] = useState<boolean>(false);
   const [showDailyGoalRing, setShowDailyGoalRing] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('tensorplay_show_daily_goal_ring_v1');
@@ -548,6 +550,7 @@ export const Header: React.FC<HeaderProps> = ({
             setLanguage={setLanguage}
             showDailyGoalRing={showDailyGoalRing}
             onToggleDailyGoalRing={handleToggleDailyGoalRing}
+            onOpenTotpAuthenticator={() => setIsTotpModalOpen(true)}
           />
 
           {/* PWA Install / Offline Mode Trigger */}
@@ -677,6 +680,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
+
+      <TotpAuthenticatorModal
+        isOpen={isTotpModalOpen}
+        onClose={() => setIsTotpModalOpen(false)}
+        language={language}
+      />
     </header>
   );
 };

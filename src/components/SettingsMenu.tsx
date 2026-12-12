@@ -11,6 +11,7 @@ import {
   Check,
   Loader2,
   Target,
+  KeyRound,
 } from 'lucide-react';
 import { Language, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
@@ -27,6 +28,7 @@ interface SettingsMenuProps {
   setLanguage: (lang: Language) => void;
   showDailyGoalRing: boolean;
   onToggleDailyGoalRing: () => void;
+  onOpenTotpAuthenticator?: () => void;
 }
 
 const THEME_OPTIONS: Array<{
@@ -78,6 +80,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   setLanguage,
   showDailyGoalRing,
   onToggleDailyGoalRing,
+  onOpenTotpAuthenticator,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
@@ -324,6 +327,32 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               {language === 'hinglish' ? 'Hinglish' : 'English'}
             </button>
           </div>
+
+          {onOpenTotpAuthenticator && (
+            <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 gap-3">
+              <div className="flex items-start gap-2 min-w-0">
+                <KeyRound className="w-3.5 h-3.5 text-indigo-500 mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Local TOTP Authenticator
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Enter 2FA setup keys locally in browser
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenTotpAuthenticator();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Open Tool
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
