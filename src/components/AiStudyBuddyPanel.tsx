@@ -1,12 +1,10 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Users,
   Send,
-  NotebookPen,
   Sparkles,
   UserPlus,
   Check,
-  BookmarkPlus,
   Trash2,
   BookOpen
 } from 'lucide-react';
@@ -106,14 +104,6 @@ const STUDY_BUDDY_ROSTER: StudyBuddyPersona[] = [
   }
 ];
 
-function readDayScratchpad(dayNumber: number): string {
-  try {
-    return localStorage.getItem(`ai_mastery_scratchpad_day_${dayNumber}`) || '';
-  } catch {
-    return '';
-  }
-}
-
 function buildBuddySnapshotNote(
   buddy: StudyBuddyPersona,
   task: DailyTask,
@@ -129,7 +119,7 @@ function buildBuddySnapshotNote(
     if (buddy.style === 'systems') {
       return `Phase 0${task.phaseNumber} ke is concept ko production cost & latency trade-offs ke saath map kar rahi hoon.`;
     }
-    return `"${task.hinglishTitle}" ke 3 crisp revision bullets scratchpad mein save kiye — quick recall easy ho gaya!`;
+    return `"${task.hinglishTitle}" ke 3 crisp revision bullets ready kiye — quick recall easy ho gaya!`;
   }
 
   if (buddy.style === 'code-first') {
@@ -183,20 +173,6 @@ export const AiStudyBuddyPanel: React.FC<AiStudyBuddyPanelProps> = ({
   const [pairedBuddyIds, setPairedBuddyIds] = useState<string[]>(['ananya-joshi']);
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [sharedMessages, setSharedMessages] = useState<SharedNoteMessage[]>([]);
-  const [scratchpadPreview, setScratchpadPreview] = useState<string>(() =>
-    readDayScratchpad(activeTask.dayNumber)
-  );
-  const [savedToScratchpadId, setSavedToScratchpadId] = useState<string | null>(null);
-
-  // Sync scratchpad availability whenever active day changes or user edits notes
-  useEffect(() => {
-    const refresh = () => {
-      setScratchpadPreview(readDayScratchpad(activeTask.dayNumber));
-    };
-    refresh();
-    window.addEventListener('neuroforge-scratchpad-updated', refresh);
-    return () => window.removeEventListener('neuroforge-scratchpad-updated', refresh);
-  }, [activeTask.dayNumber]);
 
   const rankedBuddies = useMemo(() => {
     return STUDY_BUDDY_ROSTER.map((buddy, idx) => {
@@ -227,17 +203,6 @@ export const AiStudyBuddyPanel: React.FC<AiStudyBuddyPanelProps> = ({
     setPairedBuddyIds((prev) =>
       prev.includes(buddyId) ? prev.filter((id) => id !== buddyId) : [...prev, buddyId]
     );
-  };
-
-  const handleLoadDayScratchpad = () => {
-    const existing = readDayScratchpad(activeTask.dayNumber).trim();
-    if (existing) {
-      setNoteDraft(existing);
-    } else {
-      setNoteDraft(
-        `Day ${activeTask.dayNumber} (${activeTask.focusArea}) Progress:\n- Goal studied: ${activeTask.title}\n- Key insight: `
-      );
-    }
   };
 
   const handleShareNote = (e: React.FormEvent) => {
@@ -271,25 +236,6 @@ export const AiStudyBuddyPanel: React.FC<AiStudyBuddyPanelProps> = ({
       setPairedBuddyIds((prev) => [...prev, selectedBuddy.id]);
     }
     setNoteDraft('');
-  };
-
-  const handleSaveBuddyInsightToScratchpad = (msgId: string, text: string) => {
-    try {
-      const key = `ai_mastery_scratchpad_day_${activeTask.dayNumber}`;
-      const existing = localStorage.getItem(key) || '';
-      const entry = `[Study Buddy · ${selectedBuddy.name}]: ${text}`;
-      const next = existing.trim() ? `${existing.trim()}\n\n${entry}` : entry;
-      localStorage.setItem(key, next);
-      window.dispatchEvent(
-        new CustomEvent('neuroforge-scratchpad-updated', {
-          detail: { dayNumber: activeTask.dayNumber }
-        })
-      );
-      setSavedToScratchpadId(msgId);
-      window.setTimeout(() => setSavedToScratchpadId(null), 1800);
-    } catch {
-      // Ignore storage errors gracefully
-    }
   };
 
   const handleRemoveMessage = (msgId: string) => {
@@ -465,20 +411,6 @@ export const AiStudyBuddyPanel: React.FC<AiStudyBuddyPanelProps> = ({
                 </div>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={handleLoadDayScratchpad}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70 transition-colors cursor-pointer"
-              title={`Copy your Day ${activeTask.dayNumber} scratchpad note into the share box`}
-            >
-              <NotebookPen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>
-                {scratchpadPreview.trim()
-                  ? `Load Day ${activeTask.dayNumber} Scratchpad`
-                  : `Draft Day ${activeTask.dayNumber} Template`}
-              </span>
-            </button>
           </div>
 
           {/* Shared Progress Notes Feed (Local State) */}
@@ -536,28 +468,6 @@ export const AiStudyBuddyPanel: React.FC<AiStudyBuddyPanelProps> = ({
                     </div>
                   </div>
                   <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
-
-                  {msg.author === 'buddy' && (
-                    <div className="pt-1 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleSaveBuddyInsightToScratchpad(msg.id, msg.text)}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                      >
-                        {savedToScratchpadId === msg.id ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-500" />
-                            <span>Saved to Day {activeTask.dayNumber} Notes</span>
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus className="w-3 h-3 text-amber-500" />
-                            <span>Save Tip to Scratchpad</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
                 </div>
               ))
             )}

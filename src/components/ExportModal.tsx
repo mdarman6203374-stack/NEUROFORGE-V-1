@@ -16,8 +16,7 @@ import { generateMasterPlanForMonths, TIMELINE_TRACK_CONFIGS } from '../data/twe
 import { SchedulePace, Language, MasterPlanMonths, StreakState, StudyReminderConfig } from '../types';
 import {
   generateRoadmapPdf,
-  generateProgressAndNotesPdf,
-  collectSavedScratchpadNotes
+  generateProgressAndNotesPdf
 } from '../utils/pdfGenerator';
 
 export interface RestoredBackupPayload {
@@ -66,9 +65,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!isOpen) return null;
-
-  const savedScratchpadNotes = collectSavedScratchpadNotes();
-  const totalScratchpadWords = savedScratchpadNotes.reduce((sum, n) => sum + n.wordCount, 0);
 
   const masterMonths: MasterPlanMonths | null =
     pace === '20-months'
@@ -349,20 +345,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
-          {/* Personal Progress & Study Notes PDF Report */}
+          {/* Personal Progress PDF Report */}
           <div className="p-5 rounded-xl bg-gradient-to-br from-emerald-50/70 via-white to-indigo-50/50 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 shadow-xs space-y-4">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Study Progress & Scratchpad Notes Report (.pdf)</span>
-                </span>
-                <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
-                  {savedScratchpadNotes.length} {savedScratchpadNotes.length === 1 ? 'Day Note' : 'Day Notes'} ({totalScratchpadWords}w)
+                  <span>Study Progress Report (.pdf)</span>
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Formatted A4 executive summary of your current mastery progress across all roadmap phases, completed study days, streak stats, and every daily note saved in your Study Scratchpad.
+                Formatted A4 executive summary of your current mastery progress across all roadmap phases, completed study days, and streak stats.
               </p>
             </div>
 
@@ -375,17 +368,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               {isGeneratingReportPdf ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Building Progress & Notes PDF...</span>
+                  <span>Building Progress PDF...</span>
                 </>
               ) : reportPdfDownloaded ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-                  <span>Progress & Notes PDF Downloaded!</span>
+                  <span>Progress Report PDF Downloaded!</span>
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  <span>Export Progress & Notes Report (.pdf)</span>
+                  <span>Export Study Progress Report (.pdf)</span>
                 </>
               )}
             </button>

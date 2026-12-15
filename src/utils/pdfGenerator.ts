@@ -11,12 +11,6 @@ interface GeneratePdfOptions {
   language: Language;
 }
 
-export interface SavedScratchpadEntry {
-  dayNumber: number;
-  note: string;
-  wordCount: number;
-}
-
 export interface ProgressReportPdfOptions {
   pace: SchedulePace;
   completedConcepts: string[];
@@ -25,30 +19,6 @@ export interface ProgressReportPdfOptions {
   streakState?: StreakState;
   userEmail?: string | null;
 }
-
-export const collectSavedScratchpadNotes = (): SavedScratchpadEntry[] => {
-  const entries: SavedScratchpadEntry[] = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      const match = key.match(/^ai_mastery_scratchpad_day_(\d+)$/);
-      if (!match) continue;
-      const dayNumber = Number(match[1]);
-      const raw = localStorage.getItem(key) || '';
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      entries.push({
-        dayNumber,
-        note: raw,
-        wordCount: trimmed.split(/\s+/).length
-      });
-    }
-  } catch {
-    // Ignore storage read restrictions
-  }
-  return entries.sort((a, b) => a.dayNumber - b.dayNumber);
-};
 
 export const generateRoadmapPdf = (options: GeneratePdfOptions): void => {
   const { pace, completedConcepts, completedDays, language } = options;
@@ -449,7 +419,6 @@ export const generateProgressAndNotesPdf = (options: ProgressReportPdfOptions): 
   let y = 18;
 
   const schedule = generateDailySchedule(pace);
-  const savedNotes = collectSavedScratchpadNotes();
   const totalConcepts = ROADMAP_PHASES.flatMap((p) => p.concepts).length;
   const progressPct = Math.round((completedConcepts.length / (totalConcepts || 1)) * 100);
   const dayPct = Math.round((completedDays.length / (schedule.length || 1)) * 100);
@@ -495,10 +464,10 @@ export const generateProgressAndNotesPdf = (options: ProgressReportPdfOptions): 
 
   y += 37;
 
-  // --- 4 KPI METRIC CARDS ---
+  // --- 3 KPI METRIC CARDS ---
   ensureSpace(24);
-  const cardGap = 3.5;
-  const cardWidth = (contentWidth - cardGap * 3) / 4;
+  const cardGap = 4;
+  const cardWidth = (contentWidth - cardGap * 2) / 3;
   const kpis = [
     {
       label: 'CONCEPTS MASTERED',
@@ -517,12 +486,6 @@ export const generateProgressAndNotesPdf = (options: ProgressReportPdfOptions): 
       value: `${streakState?.currentStreak ?? completedDays.length} Days`,
       sub: `Best: ${streakState?.longestStreak ?? completedDays.length}d`,
       accent: [217, 119, 6] as [number, number, number]
-    },
-    {
-      label: 'SCRATCHPAD NOTES',
-      value: `${savedNotes.length} ${savedNotes.length === 1 ? 'Day' : 'Days'}`,
-      sub: `${savedNotes.reduce((acc, n) => acc + n.wordCount, 0)} words total`,
-      accent: [14, 165, 233] as [number, number, number]
     }
   ];
 
@@ -693,106 +656,6 @@ export const generateProgressAndNotesPdf = (options: ProgressReportPdfOptions): 
     y += 6;
   }
 
-  // --- SECTION 3: DAILY STUDY SCRATCHPAD NOTES ---
-  ensureSpace(20);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text('3. STUDY SCRATCHPAD NOTES (SAVED PER DAY)', marginX, y);
-  y += 5;
-
-  if (savedNotes.length === 0) {
-    ensureSpace(14);
-    doc.setFillColor(255, 251, 235);
-    doc.setDrawColor(253, 230, 138);
-    doc.roundedRect(marginX, y, contentWidth, 13, 1.5, 1.5, 'FD');
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(146, 64, 14);
-    doc.text(
-      'No Study Scratchpad notes recorded yet. Add daily notes inside Daily Planner -> Study Scratchpad.',
-      marginX + 4,
-      y + 7.8
-    );
-    y += 16;
-  } else {
-    savedNotes.forEach((entry) => {
-      const task = schedule.find((t) => t.dayNumber === entry.dayNumber);
-      const isDone = completedDays.includes(entry.dayNumber);
-      const dayTitle = task
-        ? sanitizePdfText(language === 'hinglish' ? task.hinglishTitle : task.title)
-        : `Study Day ${entry.dayNumber}`;
-
-      const cleanNote = sanitizePdfText(entry.note.trim());
-      const noteLines = doc.splitTextToSize(cleanNote || '(Empty)', contentWidth - 10);
-      const headerHeight = 10.5;
-      const bodyHeight = Math.max(8, noteLines.length * 4 + 4);
-      const totalCardHeight = headerHeight + bodyHeight;
-
-      // Keep note cards cleanly grouped when they fit on one page, or split safely for extra-long notes
-      if (totalCardHeight <= pageHeight - 36) {
-        ensureSpace(totalCardHeight + 3);
-      } else {
-        ensureSpace(24);
-      }
-
-      // Note card header strip
-      doc.setFillColor(241, 245, 249);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.3);
-      doc.roundedRect(marginX, y, contentWidth, headerHeight, 1.5, 1.5, 'FD');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.2);
-      doc.setTextColor(79, 70, 229);
-      const dayHeader = `DAY ${String(entry.dayNumber).padStart(2, '0')} · PHASE 0${task?.phaseNumber ?? 0}`;
-      doc.text(dayHeader, marginX + 3.5, y + 4.5);
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.2);
-      doc.setTextColor(isDone ? 5 : 100, isDone ? 150 : 116, isDone ? 105 : 139);
-      doc.text(
-        `${isDone ? 'Completed' : 'In Progress'} · ${entry.wordCount} words`,
-        marginX + contentWidth - 3.5,
-        y + 4.5,
-        { align: 'right' }
-      );
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(15, 23, 42);
-      doc.text(dayTitle, marginX + 3.5, y + 8.8, { maxWidth: contentWidth - 7 });
-
-      y += headerHeight + 1.5;
-
-      // Render note body lines with automatic page-break pagination for very long notes
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.2);
-      doc.setTextColor(51, 65, 85);
-
-      let lineIdx = 0;
-      while (lineIdx < noteLines.length) {
-        ensureSpace(6);
-        const startY = y;
-        const maxLinesHere = Math.max(1, Math.floor((pageHeight - 18 - startY) / 4));
-        const chunk = noteLines.slice(lineIdx, lineIdx + maxLinesHere);
-        const chunkHeight = chunk.length * 4 + 3;
-
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(226, 232, 240);
-        doc.roundedRect(marginX, startY, contentWidth, chunkHeight, 1.2, 1.2, 'FD');
-
-        doc.setTextColor(51, 65, 85);
-        doc.text(chunk, marginX + 4, startY + 4.5);
-
-        y = startY + chunkHeight + 2;
-        lineIdx += chunk.length;
-      }
-
-      y += 2;
-    });
-  }
-
   // --- RUNNING HEADER & PAGE-NUMBERED FOOTER PASS ---
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
@@ -802,7 +665,7 @@ export const generateProgressAndNotesPdf = (options: ProgressReportPdfOptions): 
     doc.setTextColor(148, 163, 184);
 
     if (p > 1) {
-      doc.text('TensorPlay AI - Study Progress & Notes Report', marginX, 10);
+      doc.text('TensorPlay AI - Study Progress Report', marginX, 10);
       doc.text(`Track: ${pace.toUpperCase()}`, pageWidth - marginX, 10, { align: 'right' });
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.2);
@@ -816,7 +679,7 @@ export const generateProgressAndNotesPdf = (options: ProgressReportPdfOptions): 
     doc.text(`Page ${p} of ${totalPages}`, pageWidth - marginX, pageHeight - 7, { align: 'right' });
   }
 
-  const reportFilename = `TensorPlay_Progress_Notes_Report_${pace}_${new Date().toISOString().split('T')[0]}.pdf`;
+  const reportFilename = `TensorPlay_Progress_Report_${pace}_${new Date().toISOString().split('T')[0]}.pdf`;
   doc.save(reportFilename);
 };
 

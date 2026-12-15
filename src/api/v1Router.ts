@@ -141,18 +141,6 @@ export const API_ENDPOINTS_CATALOG = [
   },
   {
     method: 'POST',
-    path: '/api/feynman/evaluate',
-    summary: 'Grade a 60-second Feynman Technique learner explanation via Gemini',
-    sample: '/api/feynman/evaluate'
-  },
-  {
-    method: 'POST',
-    path: '/api/rag/simulate',
-    summary: 'Run grounded RAG answer generation over retrieved chunks via Gemini',
-    sample: '/api/rag/simulate'
-  },
-  {
-    method: 'POST',
     path: '/api/interview/ask',
     summary: 'Generate mock ML/LLM technical interview question scoped to unlocked completedConcepts',
     sample: '/api/interview/ask'
@@ -195,12 +183,6 @@ export const API_ENDPOINTS_CATALOG = [
   },
   {
     method: 'POST',
-    path: '/api/book/assist',
-    summary: 'Gemini Chapter Copilot: analogies, Python debugging & custom interview Q&A',
-    sample: '/api/book/assist'
-  },
-  {
-    method: 'POST',
     path: '/api/dataset/audit',
     summary: 'Gemini ML Dataset Leakage & Preprocessing Pipeline Auditor',
     sample: '/api/dataset/audit'
@@ -210,42 +192,6 @@ export const API_ENDPOINTS_CATALOG = [
     path: '/api/database/insights',
     summary: 'Gemini Relational CSV Schema, PostgreSQL DDL & Pandas Analytics Assistant',
     sample: '/api/database/insights'
-  },
-  {
-    method: 'POST',
-    path: '/api/eval/judge',
-    summary: 'LLM-as-a-Judge Golden Test Suite evaluation across Strategy A vs B',
-    sample: '/api/eval/judge'
-  },
-  {
-    method: 'POST',
-    path: '/api/drills/hint',
-    summary: 'PyTorch/NumPy Tensor Shape & AI Coding Drill diagnostic hints',
-    sample: '/api/drills/hint'
-  },
-  {
-    method: 'POST',
-    path: '/api/agent/step',
-    summary: 'ReAct Agent Loop step planner & prompt-injection guardrail simulator',
-    sample: '/api/agent/step'
-  },
-  {
-    method: 'POST',
-    path: '/api/papers/deconstruct',
-    summary: 'Deconstruct AI research papers into intuition, equations, code & Q&As',
-    sample: '/api/papers/deconstruct'
-  },
-  {
-    method: 'POST',
-    path: '/api/coach/diagnose',
-    summary: 'Personalized Phase Readiness & 7-Day Catch-Up Plan via Gemini High Thinking',
-    sample: '/api/coach/diagnose'
-  },
-  {
-    method: 'POST',
-    path: '/api/prompts/ab-test',
-    summary: 'Side-by-side Prompt A/B testing & token compression diagnostics',
-    sample: '/api/prompts/ab-test'
   },
   {
     method: 'POST',

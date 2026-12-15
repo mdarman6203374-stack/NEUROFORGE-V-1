@@ -12,7 +12,6 @@ import {
 import { jsPDF } from 'jspdf';
 import { ROADMAP_PHASES } from '../data/roadmapData';
 import { Language, SchedulePace, StreakState } from '../types';
-import { collectSavedScratchpadNotes } from '../utils/pdfGenerator';
 import { loadProjectArtifacts, getArtifactCompletionScore } from '../utils/projectArtifacts';
 
 interface LivePortfolioBuilderProps {
@@ -41,7 +40,6 @@ export const LivePortfolioBuilder: React.FC<LivePortfolioBuilderProps> = ({
   const [copiedMarkdown, setCopiedMarkdown] = useState<boolean>(false);
 
   const artifacts = loadProjectArtifacts();
-  const scratchpadNotes = collectSavedScratchpadNotes();
 
   const { verifiedHours, masteredConcepts, shippedProjects, atsBullets } = useMemo(() => {
     const allConcepts = ROADMAP_PHASES.flatMap((p) =>
@@ -99,12 +97,7 @@ export const LivePortfolioBuilder: React.FC<LivePortfolioBuilderProps> = ({
             ({ proj, artifact }) =>
               `- **${proj.title}** (${artifact.status}) ${artifact.githubUrl ? `| GitHub: ${artifact.githubUrl}` : ''} ${artifact.demoUrl ? `| Demo: ${artifact.demoUrl}` : ''}`
           )
-        : ['- Add your GitHub Repo & Demo links inside Future Projects Lab to showcase shipped work here.']),
-      '',
-      '## Key Engineering Scratchpad Notes',
-      ...(scratchpadNotes.length > 0
-        ? scratchpadNotes.slice(0, 5).map((n) => `- **Day ${n.dayNumber}:** ${n.note.slice(0, 160).replace(/\n/g, ' ')}`)
-        : ['- Write daily notes in the Daily Planner Scratchpad to include key takeaways.'])
+        : ['- Add your GitHub Repo & Demo links inside Future Projects Lab to showcase shipped work here.'])
     ];
     return lines.join('\n');
   };
@@ -185,7 +178,7 @@ export const LivePortfolioBuilder: React.FC<LivePortfolioBuilderProps> = ({
             </div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               {language === 'hinglish'
-                ? 'Aapki Verified Progress, Scratchpad Insights aur Shipped Repos ka Shareable Dossier'
+                ? 'Aapki Verified Progress aur Shipped Repos ka Shareable Dossier'
                 : 'Verified AI Engineer Skill Dossier & ATS Resume Bullets'}
             </h2>
           </div>
@@ -236,7 +229,7 @@ export const LivePortfolioBuilder: React.FC<LivePortfolioBuilderProps> = ({
         </div>
 
         {/* Verified Metrics Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-900">
             <div className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400">VERIFIED HOURS</div>
             <div className="text-lg font-extrabold font-mono text-slate-900 dark:text-white flex items-center gap-1">
@@ -254,12 +247,6 @@ export const LivePortfolioBuilder: React.FC<LivePortfolioBuilderProps> = ({
             <div className="text-[10px] font-mono text-purple-600 dark:text-purple-400">SHIPPED REPOS</div>
             <div className="text-lg font-extrabold font-mono text-slate-900 dark:text-white">
               {shippedProjects.length}
-            </div>
-          </div>
-          <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900">
-            <div className="text-[10px] font-mono text-amber-600 dark:text-amber-400">SCRATCHPAD LOGS</div>
-            <div className="text-lg font-extrabold font-mono text-slate-900 dark:text-white">
-              {scratchpadNotes.length} days
             </div>
           </div>
         </div>

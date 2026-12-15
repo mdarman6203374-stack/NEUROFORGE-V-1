@@ -79,16 +79,6 @@ const firestoreSeed: FirestoreExportSnapshot = {
       createdAt: nowIso,
     },
   ],
-  generatedImages: [
-    {
-      imageId: 'img-sample-001',
-      userId: 'demo-learner-001',
-      prompt: 'Isometric diagram of Hybrid BM25 + Vector RAG pipeline with Cross-Encoder Reranker',
-      aspectRatio: '16:9',
-      imageUrl: '',
-      createdAt: nowIso,
-    },
-  ],
 };
 
 const activitySeed: ActivityExportSnapshot = {
@@ -117,11 +107,9 @@ const activitySeed: ActivityExportSnapshot = {
     'p0-2': todayStr,
   },
   feynmanAttempts: [],
-  scratchpads: [],
   pomodoroLogs: [],
   youtubeBookmarks: [],
   rebalancePlan: null,
-  bookReadChapterIds: [],
 };
 
 const outputRoot = path.resolve(process.cwd(), 'exports/database_csv');

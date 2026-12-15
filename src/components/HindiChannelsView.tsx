@@ -583,7 +583,7 @@ export const HindiChannelsView: React.FC<HindiChannelsViewProps> = ({
                               });
                               setBookmarks(updated);
                               setNoteInput('');
-                              setSavedNotice(`Appended to Day ${dayInput} Scratchpad`);
+                              setSavedNotice(`Bookmark saved for Day ${dayInput}`);
                               setTimeout(() => setSavedNotice(null), 2500);
                             }}
                             className="col-span-5 py-1 px-2 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded cursor-pointer"
@@ -816,7 +816,7 @@ export const HindiChannelsView: React.FC<HindiChannelsViewProps> = ({
                                     });
                                     setBookmarks(updated);
                                     setNoteInput('');
-                                    setSavedNotice(`Appended to Day ${dayInput} Scratchpad`);
+                                    setSavedNotice(`Bookmark saved for Day ${dayInput}`);
                                     setTimeout(() => setSavedNotice(null), 2500);
                                   }}
                                   className="col-span-5 py-1 px-2 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded cursor-pointer"

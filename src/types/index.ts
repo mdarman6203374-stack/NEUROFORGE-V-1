@@ -222,16 +222,3 @@ export interface StreakState {
   celebratedMilestones: number[];
   completionTimestamps?: string[]; // Bounded ISO-8601 timestamps synced with Firestore
 }
-
-export interface ScratchpadStudyContext {
-  tabId: string;
-  careerId: string;
-  careerTitle: string;
-  phaseId?: string;
-  phaseTitle?: string;
-  conceptId?: string;
-  conceptTitle?: string;
-  dayNumber?: number;
-  taskTitle?: string;
-}
-

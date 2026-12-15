@@ -11,27 +11,15 @@ import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ExportModal, RestoredBackupPayload } from './components/ExportModal';
 import { StreakCelebrationModal } from './components/StreakCelebrationModal';
 import { GeminiChatbotView } from './components/GeminiChatbotView';
-import { ImageStudioView } from './components/ImageStudioView';
-import { ThreeNeuralVisualizer } from './components/ThreeNeuralVisualizer';
 import { FloatingAiTutor } from './components/FloatingAiTutor';
 import { LoadingPage } from './components/LoadingPage';
 import { ScheduleQuickTabs } from './components/ScheduleQuickTabs';
 import { AchievementsView } from './components/AchievementsView';
 import { DailyQuoteBanner } from './components/DailyQuoteBanner';
-import { MemoryRetentionView } from './components/MemoryRetentionView';
-import { CodeRagLabView } from './components/CodeRagLabView';
-import { PeerStudyLoungeView } from './components/PeerStudyLoungeView';
-import { PythonBookView } from './components/PythonBookView';
+import { DatasetCleanerLab } from './components/DatasetCleanerLab';
 import { DatabaseCsvCenterView } from './components/DatabaseCsvCenterView';
-import { LlmEvalLabView } from './components/LlmEvalLabView';
-import { TensorDrillsLab } from './components/TensorDrillsLab';
-import { AgentTraceDebuggerView } from './components/AgentTraceDebuggerView';
-import { PaperDeconstructorView } from './components/PaperDeconstructorView';
-import { StudyCoachView } from './components/StudyCoachView';
-import { TokenEconomicsView } from './components/TokenEconomicsView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { FocusModeMusicBar } from './components/FocusModeMusicBar';
-import { PersistentScratchpadDrawer } from './components/PersistentScratchpadDrawer';
 import { FocusMusicProvider } from './utils/focusMusicContext';
 import { useAuth } from './firebase/authContext';
 import {
@@ -43,8 +31,7 @@ import {
   StudyReminderConfig,
   LearnerTutorContext,
   ThemeMode,
-  SunLocationInfo,
-  ScratchpadStudyContext
+  SunLocationInfo
 } from './types';
 import {
   STREAK_MILESTONES,
@@ -53,7 +40,7 @@ import {
   fireMilestoneConfetti
 } from './data/streakData';
 import { ROADMAP_PHASES } from './data/roadmapData';
-import { generateCareerRoadmapPhases, getCareerTrackById } from './data/techCareersCatalog';
+import { generateCareerRoadmapPhases } from './data/techCareersCatalog';
 import { generateDailySchedule } from './data/dailyScheduleData';
 import { sendGentleStudyNotification } from './utils/studyNotifications';
 import {
@@ -63,7 +50,6 @@ import {
   removeTodayCompletionTimestamps,
   sanitizeCompletionTimestamps
 } from './utils/adaptiveReminder';
-import { generateProgressAndNotesPdf } from './utils/pdfGenerator';
 import {
   computeSunTimes,
   loadSavedSunLocation,
@@ -206,31 +192,6 @@ export default function App() {
   const [selectedProject, setSelectedProject] = useState<ProjectDetails | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
-  const [memoryLabSubTab, setMemoryLabSubTab] = useState<'srs' | 'feynman'>('srs');
-  const [codeLabSubTab, setCodeLabSubTab] = useState<'python' | 'rag' | 'bugs' | 'architecture' | 'vram-calc' | 'dataset-lab'>('python');
-  const [roadmapExternalTarget, setRoadmapExternalTarget] = useState<{
-    careerId: string;
-    phaseId?: string;
-    conceptId?: string;
-    nonce: number;
-  } | null>(null);
-  const [plannerExternalTarget, setPlannerExternalTarget] = useState<{
-    careerId: string;
-    dayNumber: number;
-    nonce: number;
-  } | null>(null);
-  const [activeRoadmapFocus, setActiveRoadmapFocus] = useState<{
-    careerId: string;
-    phaseId: string;
-    phaseTitle: string;
-    conceptId: string;
-    conceptTitle: string;
-  } | null>(null);
-  const [activePlannerFocus, setActivePlannerFocus] = useState<{
-    careerId: string;
-    dayNumber: number;
-    taskTitle: string;
-  } | null>(null);
 
   // Exit Focus Mode when leaving Daily Planner or pressing Escape
   useEffect(() => {
@@ -784,61 +745,6 @@ export default function App() {
     }
   };
 
-  const activeCareerTitle =
-    selectedCareerId === 'master-ai'
-      ? 'AI Engineering Mastery'
-      : getCareerTrackById(selectedCareerId).title;
-
-  const scratchpadStudyContext: ScratchpadStudyContext = {
-    tabId: activeTab,
-    careerId: selectedCareerId || 'master-ai',
-    careerTitle: activeCareerTitle,
-    ...(activeTab === 'roadmap' && activeRoadmapFocus?.careerId === selectedCareerId
-      ? {
-          phaseId: activeRoadmapFocus.phaseId,
-          phaseTitle: activeRoadmapFocus.phaseTitle,
-          conceptId: activeRoadmapFocus.conceptId,
-          conceptTitle: activeRoadmapFocus.conceptTitle
-        }
-      : {}),
-    ...(activeTab === 'daily-planner' && activePlannerFocus?.careerId === (selectedCareerId || 'master-ai')
-      ? {
-          dayNumber: activePlannerFocus.dayNumber,
-          taskTitle: activePlannerFocus.taskTitle
-        }
-      : activeTab === 'daily-planner'
-      ? { dayNumber: selectedPlannerDay }
-      : {})
-  };
-
-  const handleScratchpadDeepLink = (ctx: ScratchpadStudyContext) => {
-    const targetCareer = ctx.careerId || 'master-ai';
-    setSelectedCareerId(targetCareer);
-
-    if (ctx.tabId === 'roadmap') {
-      setRoadmapExternalTarget({
-        careerId: targetCareer,
-        phaseId: ctx.phaseId,
-        conceptId: ctx.conceptId,
-        nonce: Date.now()
-      });
-      setActiveTab('roadmap');
-    } else if (ctx.tabId === 'daily-planner') {
-      const targetDay = ctx.dayNumber && ctx.dayNumber >= 1 ? ctx.dayNumber : 1;
-      setSelectedPlannerDay(targetDay);
-      setPlannerExternalTarget({
-        careerId: targetCareer,
-        dayNumber: targetDay,
-        nonce: Date.now()
-      });
-      setActiveTab('daily-planner');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      setActiveTab(ctx.tabId || 'roadmap');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
   const focusSessionActive = isFocusMode && activeTab === 'daily-planner';
 
   return (
@@ -937,13 +843,6 @@ export default function App() {
             selectedCareerId={selectedCareerId}
             onSelectCareerId={setSelectedCareerId}
             onOpenCareerDailySchedule={(careerId) => handleOpenCareerView(careerId, 'daily-planner')}
-            externalFocusTarget={roadmapExternalTarget}
-            onActiveFocusChange={setActiveRoadmapFocus}
-            onOpenRagLab={() => {
-              setCodeLabSubTab('rag');
-              setActiveTab('code-rag-lab');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
           />
         )}
 
@@ -984,89 +883,13 @@ export default function App() {
             selectedCareerId={selectedCareerId}
             onSelectCareerId={setSelectedCareerId}
             onOpenCareerRoadmap={(careerId) => handleOpenCareerView(careerId, 'roadmap')}
-            externalDayTarget={plannerExternalTarget}
-            onActiveDayChange={setActivePlannerFocus}
-            onNavigateMemoryLab={(subTab) => {
-              setMemoryLabSubTab(subTab || 'srs');
-              setActiveTab('memory-lab');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onOpenCodeLab={(subTab) => {
-              setCodeLabSubTab(subTab || 'python');
-              setActiveTab('code-rag-lab');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onOpenPeerLounge={() => {
-              setActiveTab('peer-lounge');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onExportProgressPdf={() =>
-              generateProgressAndNotesPdf({
-                pace,
-                completedConcepts,
-                completedDays: activeCompletedDays,
-                language,
-                streakState,
-                userEmail: user?.email || null
-              })
-            }
           />
         )}
 
-        {activeTab === 'peer-lounge' && (
-          <PeerStudyLoungeView
-            language={language}
-            completedConceptsCount={completedConcepts.length}
-            completedDaysCount={completedDays.length}
-            userDisplayName={user?.displayName || user?.email?.split('@')[0] || null}
-          />
-        )}
-
-        {activeTab === 'memory-lab' && (
-          <MemoryRetentionView
-            completedConcepts={completedConcepts}
-            language={language}
-            initialSubTab={memoryLabSubTab}
-          />
-        )}
-
-        {activeTab === 'code-rag-lab' && (
-          <CodeRagLabView
-            language={language}
-            initialSubTab={codeLabSubTab}
-          />
-        )}
-
-        {activeTab === 'vram-calculator' && (
-          <CodeRagLabView
-            language={language}
-            initialSubTab="vram-calc"
-          />
-        )}
-
-        {activeTab === 'dataset-lab' && (
-          <CodeRagLabView
-            language={language}
-            initialSubTab="dataset-lab"
-          />
-        )}
-
-        {activeTab === '3d-neural' && (
-          <ThreeNeuralVisualizer language={language} />
-        )}
+        {activeTab === 'dataset-lab' && <DatasetCleanerLab language={language} />}
 
         {activeTab === 'gemini-copilot' && (
           <GeminiChatbotView language={language} learnerContext={learnerContext} />
-        )}
-
-        {activeTab === 'image-studio' && (
-          <ImageStudioView
-            language={language}
-            completedConcepts={completedConcepts}
-            completedDays={completedDays}
-            pace={pace}
-            streakState={streakState}
-          />
         )}
 
         {activeTab === 'hindi-playlists' && (
@@ -1109,27 +932,8 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'career-kit' && (
-          <CareersView
-            language={language}
-            completedConcepts={completedConcepts}
-            completedDays={completedDays}
-            pace={pace}
-            streakState={streakState}
-            userEmail={user?.email || null}
-            initialCareerTab="career-kit"
-            selectedCareerId={selectedCareerId}
-            onSelectCareerId={setSelectedCareerId}
-            onOpenCareerView={handleOpenCareerView}
-          />
-        )}
-
         {activeTab === 'future-outlook' && (
           <FutureOutlookView language={language} />
-        )}
-
-        {activeTab === 'python-ai-book' && (
-          <PythonBookView language={language} onNavigateTab={setActiveTab} />
         )}
 
         {activeTab === 'database-csv' && (
@@ -1142,40 +946,6 @@ export default function App() {
             reminderConfig={reminderConfig}
           />
         )}
-
-        {activeTab === 'eval-lab' && <LlmEvalLabView language={language} />}
-
-        {activeTab === 'tensor-drills' && <TensorDrillsLab language={language} />}
-
-        {activeTab === 'agent-debugger' && <AgentTraceDebuggerView language={language} />}
-
-        {activeTab === 'paper-deconstructor' && (
-          <PaperDeconstructorView language={language} />
-        )}
-
-        {activeTab === 'study-coach' && (
-          <StudyCoachView
-            language={language}
-            pace={pace}
-            completedConcepts={completedConcepts}
-            completedDays={completedDays}
-            streakState={streakState}
-            onNavigateTab={(tabId) => {
-              setActiveTab(tabId);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        )}
-
-        {activeTab === 'token-economics' && <TokenEconomicsView language={language} />}
-
-        {/* Persistent Right-Side Study Scratchpad Drawer */}
-        <PersistentScratchpadDrawer
-          language={language}
-          activeTab={activeTab}
-          studyContext={scratchpadStudyContext}
-          onDeepLinkNavigate={handleScratchpadDeepLink}
-        />
       </main>
 
       {/* Footer (Hidden in Focus Mode) */}
@@ -1210,24 +980,6 @@ export default function App() {
                 03 Daily Planner
               </button>
               <button
-                onClick={() => setActiveTab('peer-lounge')}
-                className="hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold transition-colors cursor-pointer"
-              >
-                Peer Lounge
-              </button>
-              <button
-                onClick={() => setActiveTab('memory-lab')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Memory Lab
-              </button>
-              <button
-                onClick={() => setActiveTab('code-rag-lab')}
-                className="hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold transition-colors cursor-pointer"
-              >
-                Code & RAG Lab
-              </button>
-              <button
                 onClick={() => setActiveTab('hindi-playlists')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
@@ -1240,22 +992,10 @@ export default function App() {
                 Achievements
               </button>
               <button
-                onClick={() => setActiveTab('3d-neural')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                3D Neural Lab
-              </button>
-              <button
                 onClick={() => setActiveTab('gemini-copilot')}
                 className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
               >
                 24/7 AI Tutor
-              </button>
-              <button
-                onClick={() => setActiveTab('image-studio')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Image Studio
               </button>
               <button
                 onClick={() => setActiveTab('future-projects')}
@@ -1270,70 +1010,16 @@ export default function App() {
                 Career Guide
               </button>
               <button
-                onClick={() => setActiveTab('vram-calculator')}
-                className="hover:text-cyan-600 dark:hover:text-cyan-400 font-semibold transition-colors cursor-pointer"
-              >
-                VRAM & Cost Calc
-              </button>
-              <button
                 onClick={() => setActiveTab('dataset-lab')}
                 className="hover:text-amber-600 dark:hover:text-amber-400 font-semibold transition-colors cursor-pointer"
               >
                 Dataset & Leakage
               </button>
               <button
-                onClick={() => setActiveTab('career-kit')}
-                className="hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold transition-colors cursor-pointer"
-              >
-                1-Click Career Kit
-              </button>
-              <button
-                onClick={() => setActiveTab('python-ai-book')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Python & AI Book
-              </button>
-              <button
                 onClick={() => setActiveTab('database-csv')}
                 className="hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold transition-colors cursor-pointer"
               >
                 Database CSVs
-              </button>
-              <button
-                onClick={() => setActiveTab('eval-lab')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                LLM Eval Lab
-              </button>
-              <button
-                onClick={() => setActiveTab('tensor-drills')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Tensor Drills
-              </button>
-              <button
-                onClick={() => setActiveTab('agent-debugger')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Agent Debugger
-              </button>
-              <button
-                onClick={() => setActiveTab('paper-deconstructor')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Paper Deconstructor
-              </button>
-              <button
-                onClick={() => setActiveTab('study-coach')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                AI Study Coach
-              </button>
-              <button
-                onClick={() => setActiveTab('token-economics')}
-                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
-              >
-                Token &amp; Prompt A/B
               </button>
             </div>
           </div>

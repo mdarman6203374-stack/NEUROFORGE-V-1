@@ -1,39 +1,20 @@
 import React, { useState, useMemo } from 'react';
 import {
   Clock,
-  CheckCircle2,
-  Circle,
   ArrowRight,
   Award,
   CalendarRange,
   Play,
-  ExternalLink,
-  FileText,
-  GitBranch,
-  Calculator,
   Brain,
-  LayoutGrid,
-  ChevronDown,
-  ChevronUp,
-  Save
+  LayoutGrid
 } from 'lucide-react';
 import {
   TIMELINE_TRACK_CONFIGS,
   generateMasterPlanForMonths
 } from '../data/twentyMonthMasterPlanData';
-import {
-  MATH_STEP_CHECKER_CHALLENGES,
-  SYSTEM_DESIGN_TRADEOFF_PROMPTS
-} from '../data/masterPlanPrepData';
 import { Language, MasterPlanMonths, SchedulePace } from '../types';
 import { StudyCountdownTimer, RoutineBlockId } from './StudyCountdownTimer';
-import { MasterPlanPrepSuite, PrepSuiteMode } from './MasterPlanPrepSuite';
-import {
-  DeliverableProofRecord,
-  loadDeliverableProofs,
-  saveDeliverableProof,
-  sanitizeExternalUrl
-} from '../utils/workflowFeatures';
+import { MasterPlanPrepSuite } from './MasterPlanPrepSuite';
 
 interface TwentyMonthMasterPlanViewProps {
   language: Language;
@@ -43,7 +24,7 @@ interface TwentyMonthMasterPlanViewProps {
   onNavigateToDay: (dayNumber: number, targetPace?: SchedulePace) => void;
 }
 
-type PlanTabMode = 'plan' | PrepSuiteMode;
+type PlanTabMode = 'plan' | 'mock-drill';
 
 export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps> = ({
   language,
@@ -64,20 +45,10 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
   const [selectedMonths, setSelectedMonths] = useState<MasterPlanMonths>(initialMonths);
   const [selectedPhaseSection, setSelectedPhaseSection] = useState<string>('All');
   const [activeViewMode, setActiveViewMode] = useState<PlanTabMode>('plan');
-  const [prepMonthFocus, setPrepMonthFocus] = useState<number | null>(null);
   const [timerBlockRequest, setTimerBlockRequest] = useState<{
     blockId: RoutineBlockId;
     nonce: number;
   } | null>(null);
-
-  const [proofRecords, setProofRecords] = useState<Record<string, DeliverableProofRecord>>(() =>
-    loadDeliverableProofs()
-  );
-  const [expandedProofKey, setExpandedProofKey] = useState<string | null>(null);
-  const [draftGithub, setDraftGithub] = useState<string>('');
-  const [draftDemo, setDraftDemo] = useState<string>('');
-  const [draftNote, setDraftNote] = useState<string>('');
-  const [savedToastKey, setSavedToastKey] = useState<string | null>(null);
 
   const activeTrack =
     TIMELINE_TRACK_CONFIGS.find((t) => t.months === selectedMonths) || TIMELINE_TRACK_CONFIGS[0];
@@ -87,38 +58,19 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
     [selectedMonths]
   );
 
-  // Compute completed month numbers from checked deliverables OR completed daily schedule days
+  // Compute completed month numbers from completed daily schedule days
   const completedMonthNumbers = useMemo(() => {
     const completedSet = new Set<number>();
     monthlyPlan.forEach((m) => {
       const startDay = (m.monthNumber - 1) * 30 + 1;
       const endDay = startDay + 29;
       const daysInMonthDone = completedDays.filter((d) => d >= startDay && d <= endDay).length;
-      const deliverablesDone = m.deliverables.filter((_, idx) => {
-        const key = `${selectedMonths}:m${m.monthNumber}:${idx}`;
-        return Boolean(proofRecords[key]?.completed);
-      }).length;
-      if (daysInMonthDone >= 15 || (m.deliverables.length > 0 && deliverablesDone === m.deliverables.length)) {
+      if (daysInMonthDone >= 15) {
         completedSet.add(m.monthNumber);
       }
     });
     return Array.from(completedSet).sort((a, b) => a - b);
-  }, [monthlyPlan, completedDays, selectedMonths, proofRecords]);
-
-  const totalDeliverablesCount = useMemo(
-    () => monthlyPlan.reduce((sum, m) => sum + m.deliverables.length, 0),
-    [monthlyPlan]
-  );
-  const completedDeliverablesCount = useMemo(
-    () =>
-      monthlyPlan.reduce(
-        (sum, m) =>
-          sum +
-          m.deliverables.filter((_, idx) => proofRecords[`${selectedMonths}:m${m.monthNumber}:${idx}`]?.completed).length,
-        0
-      ),
-    [monthlyPlan, selectedMonths, proofRecords]
-  );
+  }, [monthlyPlan, completedDays]);
 
   // Dynamically build 4 milestone quarter sections for 12, 14, 16, or 20 months
   const sectionRanges = useMemo(() => {
@@ -149,49 +101,6 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
     if (track && onSelectPace) {
       onSelectPace(track.paceId);
     }
-  };
-
-  const handleToggleDeliverable = (key: string) => {
-    const prev = proofRecords[key];
-    const next = saveDeliverableProof({
-      key,
-      completed: !prev?.completed,
-      githubUrl: prev?.githubUrl || '',
-      demoUrl: prev?.demoUrl || '',
-      reflectionNote: prev?.reflectionNote || '',
-      updatedAt: new Date().toISOString()
-    });
-    setProofRecords({ ...next });
-  };
-
-  const handleOpenProofEditor = (key: string) => {
-    if (expandedProofKey === key) {
-      setExpandedProofKey(null);
-      return;
-    }
-    const existing = proofRecords[key];
-    setDraftGithub(existing?.githubUrl || '');
-    setDraftDemo(existing?.demoUrl || '');
-    setDraftNote(existing?.reflectionNote || '');
-    setExpandedProofKey(key);
-  };
-
-  const handleSaveProofEditor = (key: string) => {
-    const prev = proofRecords[key];
-    const safeGithub = sanitizeExternalUrl(draftGithub);
-    const safeDemo = sanitizeExternalUrl(draftDemo);
-    const next = saveDeliverableProof({
-      key,
-      completed: Boolean(prev?.completed || safeGithub || safeDemo || draftNote.trim()),
-      githubUrl: safeGithub || draftGithub.trim(),
-      demoUrl: safeDemo || draftDemo.trim(),
-      reflectionNote: draftNote.trim(),
-      updatedAt: new Date().toISOString()
-    });
-    setProofRecords({ ...next });
-    setSavedToastKey(key);
-    setExpandedProofKey(null);
-    window.setTimeout(() => setSavedToastKey(null), 2200);
   };
 
   // Dynamic time-box split in minutes for the selected duration
@@ -288,7 +197,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
         </div>
       </div>
 
-      {/* Primary Workspace Switcher: Monthly Plan & Deliverables vs Interview & Math Prep Suite */}
+      {/* Primary Workspace Switcher: Monthly Plan vs Interview & Math Prep Suite */}
       <div className="p-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -301,31 +210,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            <span>Master Plan & Deliverables</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveViewMode('math-checker')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeViewMode === 'math-checker'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Calculator className="w-3.5 h-3.5" />
-            <span>Math & Tensor Step-Checker</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveViewMode('system-design')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeViewMode === 'system-design'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <GitBranch className="w-3.5 h-3.5" />
-            <span>System Design Trade-Offs</span>
+            <span>Master Plan</span>
           </button>
           <button
             type="button"
@@ -340,19 +225,12 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
             <span>Mock Interview Drill</span>
           </button>
         </div>
-
-        <div className="px-3 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-          Proofs: <strong className="text-slate-900 dark:text-white">{completedDeliverablesCount}</strong> / {totalDeliverablesCount} deliverables
-        </div>
       </div>
 
       {activeViewMode !== 'plan' ? (
         <MasterPlanPrepSuite
           language={language}
-          activeMode={activeViewMode}
-          onChangeMode={(mode) => setActiveViewMode(mode)}
           completedMonthNumbers={completedMonthNumbers}
-          initialMonthFilter={prepMonthFocus}
         />
       ) : (
         <>
@@ -455,7 +333,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                     03. Quiz & Spaced Review
                   </div>
                   <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
-                    Drill recall checkpoints, check derivations, and log deliverable progress.
+                    Drill recall checkpoints and reinforce key engineering concepts.
                   </p>
                 </div>
                 <button
@@ -495,19 +373,10 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
             ))}
           </div>
 
-          {/* Month-by-Month Master Plan Grid with Interactive Deliverables & Proof-of-Work Links */}
+          {/* Month-by-Month Master Plan Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {filteredMonths.map((m) => {
               const startDayNumber = (m.monthNumber - 1) * 30 + 1;
-              const hasMathChecker = MATH_STEP_CHECKER_CHALLENGES.some(
-                (c) => c.monthNumber === m.monthNumber
-              );
-              const hasTradeoffPrompt = SYSTEM_DESIGN_TRADEOFF_PROMPTS.some(
-                (p) => p.monthNumber === m.monthNumber
-              );
-              const monthDoneCount = m.deliverables.filter(
-                (_, idx) => proofRecords[`${selectedMonths}:m${m.monthNumber}:${idx}`]?.completed
-              ).length;
 
               return (
                 <div
@@ -526,7 +395,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                         </span>
                       </div>
                       <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                        {monthDoneCount}/{m.deliverables.length} deliverables · {m.totalStudyHours}h
+                        {m.totalStudyHours}h
                       </span>
                     </div>
 
@@ -537,193 +406,10 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                       {m.focusSummary}
                     </p>
-
-                    {/* Interactive Milestone Deliverable Cards with Proof-of-Work Links */}
-                    <div className="space-y-2 pt-1">
-                      <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                        Interactive Deliverables & Proof-of-Work:
-                      </span>
-                      <div className="space-y-2">
-                        {m.deliverables.map((item, idx) => {
-                          const proofKey = `${selectedMonths}:m${m.monthNumber}:${idx}`;
-                          const rec = proofRecords[proofKey];
-                          const isChecked = Boolean(rec?.completed);
-                          const isExpanded = expandedProofKey === proofKey;
-                          const safeRepo = rec?.githubUrl ? sanitizeExternalUrl(rec.githubUrl) : '';
-                          const safeDemo = rec?.demoUrl ? sanitizeExternalUrl(rec.demoUrl) : '';
-
-                          return (
-                            <div
-                              key={proofKey}
-                              className={`p-3 rounded-xl border text-xs transition-colors space-y-2 ${
-                                isChecked
-                                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/70'
-                                  : 'bg-slate-50/70 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800'
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleDeliverable(proofKey)}
-                                  className="flex items-start gap-2 text-left flex-1 min-w-0 cursor-pointer"
-                                  aria-label={`Toggle deliverable: ${item}`}
-                                >
-                                  {isChecked ? (
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                                  ) : (
-                                    <Circle className="w-4 h-4 text-slate-400 hover:text-indigo-500 shrink-0 mt-0.5" />
-                                  )}
-                                  <span
-                                    className={`leading-relaxed ${
-                                      isChecked
-                                        ? 'text-slate-700 dark:text-slate-200 font-medium'
-                                        : 'text-slate-700 dark:text-slate-300'
-                                    }`}
-                                  >
-                                    {item}
-                                  </span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenProofEditor(proofKey)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 shrink-0 cursor-pointer"
-                                >
-                                  <FileText className="w-3 h-3" />
-                                  <span>{rec?.githubUrl || rec?.demoUrl || rec?.reflectionNote ? 'Edit Proof' : 'Add Proof'}</span>
-                                  {isExpanded ? (
-                                    <ChevronUp className="w-3 h-3" />
-                                  ) : (
-                                    <ChevronDown className="w-3 h-3" />
-                                  )}
-                                </button>
-                              </div>
-
-                              {/* Display attached Proof-of-Work Links & Reflection */}
-                              {(safeRepo || safeDemo || rec?.reflectionNote || savedToastKey === proofKey) && !isExpanded && (
-                                <div className="pl-6 space-y-1 text-[11px]">
-                                  <div className="flex flex-wrap items-center gap-3">
-                                    {safeRepo && (
-                                      <a
-                                        href={safeRepo}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 font-mono font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                                      >
-                                        <span>GitHub Repo</span>
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
-                                    )}
-                                    {safeDemo && (
-                                      <a
-                                        href={safeDemo}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-                                      >
-                                        <span>Live Demo</span>
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
-                                    )}
-                                    {savedToastKey === proofKey && (
-                                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                        Saved ✓
-                                      </span>
-                                    )}
-                                  </div>
-                                  {rec?.reflectionNote && (
-                                    <p className="text-slate-600 dark:text-slate-400 italic">
-                                      &ldquo;{rec.reflectionNote}&rdquo;
-                                    </p>
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Inline Proof-of-Work Editor */}
-                              {isExpanded && (
-                                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    <input
-                                      type="url"
-                                      value={draftGithub}
-                                      onChange={(e) => setDraftGithub(e.target.value)}
-                                      placeholder="GitHub repo URL (https://github.com/...)"
-                                      className="px-2.5 py-1.5 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    />
-                                    <input
-                                      type="url"
-                                      value={draftDemo}
-                                      onChange={(e) => setDraftDemo(e.target.value)}
-                                      placeholder="Live demo or Colab URL (optional)"
-                                      className="px-2.5 py-1.5 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    />
-                                  </div>
-                                  <textarea
-                                    rows={2}
-                                    value={draftNote}
-                                    onChange={(e) => setDraftNote(e.target.value)}
-                                    placeholder="Short reflection: benchmark metric, key bug solved, or takeaway..."
-                                    className="w-full px-2.5 py-1.5 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                  />
-                                  <div className="flex justify-end gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => setExpandedProofKey(null)}
-                                      className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-                                    >
-                                      Cancel
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSaveProofEditor(proofKey)}
-                                      className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer"
-                                    >
-                                      <Save className="w-3 h-3" />
-                                      <span>Save Proof</span>
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
                   </div>
 
                   {/* Contextual Month Action Strip */}
                   <div className="space-y-2">
-                    {(hasMathChecker || hasTradeoffPrompt) && (
-                      <div className="flex flex-wrap gap-2">
-                        {hasMathChecker && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPrepMonthFocus(m.monthNumber);
-                              setActiveViewMode('math-checker');
-                            }}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 text-[11px] font-semibold rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            <Calculator className="w-3.5 h-3.5" />
-                            <span>Check Derivation / Shape</span>
-                          </button>
-                        )}
-                        {hasTradeoffPrompt && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPrepMonthFocus(m.monthNumber);
-                              setActiveViewMode('system-design');
-                            }}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 text-[11px] font-semibold rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            <GitBranch className="w-3.5 h-3.5" />
-                            <span>System Design Trade-Off</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-
                     <button
                       onClick={() => onNavigateToDay(startDayNumber, activeTrack.paceId)}
                       className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-xl border border-indigo-200 dark:border-indigo-800/80 transition-colors cursor-pointer"

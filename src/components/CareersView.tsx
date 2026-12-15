@@ -12,7 +12,6 @@ import {
   ChevronUp,
   MessageSquare,
   FileText,
-  FileCheck2,
   Search,
   X,
   Map as MapIcon,
@@ -30,7 +29,6 @@ import { CareerTrackCategory, Language, SchedulePace, StreakState } from '../typ
 import { MockAiInterviewer } from './MockAiInterviewer';
 import { LivePortfolioBuilder } from './LivePortfolioBuilder';
 import { DomainProficiencyRadar } from './DomainProficiencyRadar';
-import { CareerKitGenerator } from './CareerKitGenerator';
 
 interface CareersViewProps {
   language: Language;
@@ -39,7 +37,7 @@ interface CareersViewProps {
   pace?: SchedulePace;
   streakState?: StreakState;
   userEmail?: string | null;
-  initialCareerTab?: 'roles' | 'interviewer' | 'portfolio' | 'career-kit';
+  initialCareerTab?: 'roles' | 'interviewer' | 'portfolio';
   selectedCareerId?: string;
   onSelectCareerId?: (careerId: string) => void;
   onOpenCareerView?: (
@@ -66,7 +64,7 @@ export const CareersView: React.FC<CareersViewProps> = ({
   onSelectCareerId,
   onOpenCareerView
 }) => {
-  const [careerTab, setCareerTab] = useState<'roles' | 'interviewer' | 'portfolio' | 'career-kit'>(
+  const [careerTab, setCareerTab] = useState<'roles' | 'interviewer' | 'portfolio'>(
     initialCareerTab
   );
 
@@ -231,18 +229,6 @@ export const CareersView: React.FC<CareersViewProps> = ({
               <FileText className="w-3.5 h-3.5" />
               <span>Live Portfolio &amp; Dossier</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setCareerTab('career-kit')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                careerTab === 'career-kit'
-                  ? 'bg-cyan-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <FileCheck2 className="w-3.5 h-3.5" />
-              <span>1-Click Career Kit</span>
-            </button>
           </div>
         </div>
       </div>
@@ -253,17 +239,6 @@ export const CareersView: React.FC<CareersViewProps> = ({
 
       {careerTab === 'portfolio' && (
         <LivePortfolioBuilder
-          completedConcepts={completedConcepts}
-          completedDays={completedDays}
-          pace={pace}
-          streakState={streakState}
-          language={language}
-          userEmail={userEmail}
-        />
-      )}
-
-      {careerTab === 'career-kit' && (
-        <CareerKitGenerator
           completedConcepts={completedConcepts}
           completedDays={completedDays}
           pace={pace}

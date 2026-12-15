@@ -5,8 +5,6 @@ import {
   Clock,
   Flame,
   AlertTriangle,
-  Sparkles,
-  ArrowRight,
   CheckCircle2
 } from 'lucide-react';
 import { Language, SchedulePace } from '../types';
@@ -20,7 +18,6 @@ interface WeeklyDigestModalProps {
   completedDays: number[];
   completedConcepts: string[];
   language: Language;
-  onNavigateToMemoryLab?: () => void;
 }
 
 const PACE_DAILY_HOURS: Record<SchedulePace, number> = {
@@ -39,8 +36,7 @@ export const WeeklyDigestModal: React.FC<WeeklyDigestModalProps> = ({
   pace,
   completedDays,
   completedConcepts,
-  language,
-  onNavigateToMemoryLab
+  language
 }) => {
   const digest = useMemo(() => {
     const dailyHrs = PACE_DAILY_HOURS[pace] || 2.0;
@@ -193,7 +189,7 @@ export const WeeklyDigestModal: React.FC<WeeklyDigestModalProps> = ({
                 <span>{digest.avgFeynman !== null ? `${digest.avgFeynman}%` : '—'}</span>
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {digest.avgFeynman !== null ? 'Verified via Gemini rubric' : 'Run a 60s explainer in Memory Lab'}
+                {digest.avgFeynman !== null ? 'Verified via Gemini rubric' : 'Complete weekly concept reviews'}
               </div>
             </div>
           </div>
@@ -212,20 +208,6 @@ export const WeeklyDigestModal: React.FC<WeeklyDigestModalProps> = ({
                 {digest.topPriorityReason}
               </div>
             </div>
-            {onNavigateToMemoryLab && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onNavigateToMemoryLab();
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white shrink-0 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Review Now</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
 
           {/* Quiz Accuracy & Mastery Trends by Phase */}

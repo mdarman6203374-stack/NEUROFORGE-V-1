@@ -13,7 +13,6 @@ import {
   loadSrsCards,
 } from './spacedRepetition';
 import { loadRebalancePlan, loadYoutubeBookmarks } from './workflowFeatures';
-import { collectSavedScratchpadNotes } from './pdfGenerator';
 import {
   DatabaseStorageMode,
   Language,
@@ -62,7 +61,6 @@ export async function collectLiveNormalizedDatabaseTables(
   const progressRows: FirestoreExportSnapshot['userProgress'] = [];
   const sessionRows: FirestoreExportSnapshot['chatSessions'] = [];
   const messageRows: FirestoreExportSnapshot['chatMessages'] = [];
-  const imageRows: FirestoreExportSnapshot['generatedImages'] = [];
 
   if (currentUser && params.dbMode === 'firestore-cloud') {
     try {
@@ -181,34 +179,6 @@ export async function collectLiveNormalizedDatabaseTables(
         }
       }
 
-      // 5. /generatedImages filtered by userId == request.auth.uid
-      try {
-        const imgSnap = await getDocs(
-          query(
-            collection(db, 'generatedImages'),
-            where('userId', '==', currentUser.uid),
-            limit(50)
-          )
-        );
-        imgSnap.docs.forEach((iDoc) => {
-          const img = iDoc.data();
-          imageRows.push({
-            imageId: String(img.imageId || iDoc.id),
-            userId: String(img.userId || currentUser.uid),
-            prompt: String(img.prompt || ''),
-            aspectRatio: String(img.aspectRatio || '16:9'),
-            imageUrl: String(img.imageUrl || ''),
-            createdAt: String(img.createdAt || ''),
-          });
-        });
-      } catch (imgErr) {
-        try {
-          handleFirestoreError(imgErr, OperationType.LIST, 'generatedImages');
-        } catch {
-          // Non-fatal; fallback reads local gallery below if empty
-        }
-      }
-
       firestoreStatus = 'live-firestore';
     } catch {
       firestoreStatus = 'local-fallback';
@@ -246,7 +216,7 @@ export async function collectLiveNormalizedDatabaseTables(
     });
   }
 
-  // Fallback for local chat & image history if user hasn't synced any cloud messages/images
+  // Fallback for local chat history if user hasn't synced any cloud messages
   if (sessionRows.length === 0) {
     const localChat = safeJsonParse<
       Array<{
@@ -281,33 +251,7 @@ export async function collectLiveNormalizedDatabaseTables(
     }
   }
 
-  if (imageRows.length === 0) {
-    const localImgs = safeJsonParse<
-      Array<{
-        id?: string;
-        prompt?: string;
-        imageUrl?: string;
-        url?: string;
-        aspectRatio?: string;
-        createdAt?: string;
-      }>
-    >('neuroforge_image_gallery', []);
-    if (Array.isArray(localImgs) && localImgs.length > 0) {
-      localImgs.forEach((img, idx) => {
-        imageRows.push({
-          imageId: String(img.id || `local-img-${idx + 1}`),
-          userId: activeUid,
-          prompt: String(img.prompt || ''),
-          aspectRatio: String(img.aspectRatio || '16:9'),
-          imageUrl: String(img.imageUrl || img.url || ''),
-          createdAt: String(img.createdAt || ''),
-        });
-      });
-    }
-  }
-
   // Collect all browser activity stores
-  const rawScratchpads = collectSavedScratchpadNotes();
   const rawPomodoro = safeJsonParse<
     Array<{
       id?: string;
@@ -317,7 +261,6 @@ export async function collectLiveNormalizedDatabaseTables(
       completedAt?: string;
     }>
   >('ai_mastery_pomodoro_logs', []);
-  const rawBookRead = safeJsonParse<string[]>('ai_mastery_python_book_read_v1', []);
 
   const activitySnapshot: ActivityExportSnapshot = {
     userId: activeUid,
@@ -331,15 +274,9 @@ export async function collectLiveNormalizedDatabaseTables(
     srsCards: loadSrsCards(),
     conceptTimestamps: loadConceptTimestamps(),
     feynmanAttempts: loadFeynmanHistory(),
-    scratchpads: rawScratchpads.map((s) => ({
-      dayNumber: s.dayNumber,
-      wordCount: s.wordCount,
-      content: s.note,
-    })),
     pomodoroLogs: Array.isArray(rawPomodoro) ? rawPomodoro : [],
     youtubeBookmarks: loadYoutubeBookmarks(),
     rebalancePlan: loadRebalancePlan(),
-    bookReadChapterIds: Array.isArray(rawBookRead) ? rawBookRead : [],
   };
 
   const firestoreSnapshot: FirestoreExportSnapshot = {
@@ -349,7 +286,6 @@ export async function collectLiveNormalizedDatabaseTables(
     userProgress: progressRows,
     chatSessions: sessionRows,
     chatMessages: messageRows,
-    generatedImages: imageRows,
   };
 
   const tables = buildNormalizedDatabaseTables({

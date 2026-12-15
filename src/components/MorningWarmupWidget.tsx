@@ -7,9 +7,7 @@ import {
   CheckCircle2,
   Eye,
   Sparkles,
-  ArrowRight,
-  AlertTriangle,
-  Mic
+  AlertTriangle
 } from 'lucide-react';
 import { Language } from '../types';
 import {
@@ -26,13 +24,11 @@ import {
 interface MorningWarmupWidgetProps {
   completedConcepts: string[];
   language: Language;
-  onOpenMemoryLab?: (subTab?: 'srs' | 'feynman') => void;
 }
 
 export const MorningWarmupWidget: React.FC<MorningWarmupWidgetProps> = ({
   completedConcepts,
-  language,
-  onOpenMemoryLab
+  language
 }) => {
   const [cards, setCards] = useState<SRSCard[]>(() =>
     syncCompletedConceptsToSrs(completedConcepts)
@@ -126,7 +122,7 @@ export const MorningWarmupWidget: React.FC<MorningWarmupWidgetProps> = ({
                   : `${dueCards.length} review prompt${dueCards.length === 1 ? '' : 's'} queued today (${milestoneCount} milestone recalls, ${weakCount} missed quiz spots).`
                 : doneToday || reviewedThisSession > 0
                 ? 'All due reviews cleared for today! Your long-term retention schedule is on track.'
-                : 'No overdue flashcards right now — check your upcoming 3/7/21/60-day queue or try Feynman 60s explainer.'}
+                : 'No overdue flashcards right now — your 3/7/21/60-day retention queue is up to date.'}
             </p>
           </div>
         </div>
@@ -140,16 +136,6 @@ export const MorningWarmupWidget: React.FC<MorningWarmupWidgetProps> = ({
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Start 3-Min Warmup ({dueCards.length})</span>
-            </button>
-          )}
-          {onOpenMemoryLab && (
-            <button
-              type="button"
-              onClick={() => onOpenMemoryLab('feynman')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Mic className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Feynman 60s</span>
             </button>
           )}
         </div>
@@ -283,16 +269,6 @@ export const MorningWarmupWidget: React.FC<MorningWarmupWidgetProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Warmup complete! Ready to tackle today’s main study block.</span>
               </div>
-              {onOpenMemoryLab && (
-                <button
-                  type="button"
-                  onClick={() => onOpenMemoryLab('srs')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer shrink-0"
-                >
-                  <span>Inspect Full Deck</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
             </div>
           )}
         </div>

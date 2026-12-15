@@ -256,7 +256,7 @@ export function generateCareerDailySchedule(
         hinglishGoal: `Notes band karke "${concept.title}" ko 60 seconds mein samjhayein aur interview Q&A practice karein.`,
         recommendedHindiPlaylist: playlistLabel,
         playlistSearchQuery: playlistQuery,
-        handsOnTask: `Explain "${concept.title}" in 5 bullet points from memory, then write clean review flashcards in your scratchpad.`,
+        handsOnTask: `Explain "${concept.title}" in 5 bullet points from memory, then write clean review flashcards.`,
         quickCheckQuestion: matchingInterview
           ? matchingInterview.question
           : concept.quickCheckQuestion,

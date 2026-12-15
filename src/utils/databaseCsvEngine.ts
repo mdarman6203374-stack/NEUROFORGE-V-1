@@ -2,7 +2,6 @@ import { ROADMAP_PHASES } from '../data/roadmapData';
 import { generateDailySchedule } from '../data/dailyScheduleData';
 import { HINDI_CHANNELS_DATA } from '../data/hindiChannelsData';
 import { CAREER_ROLES_DATA } from '../data/careerData';
-import { PYTHON_AI_BOOK_CHAPTERS } from '../data/pythonBookData';
 import { evaluateUserBadges } from '../data/badgesData';
 import { Language, SchedulePace, StreakState, StudyReminderConfig } from '../types';
 import { ProjectArtifactRecord } from './projectArtifacts';
@@ -73,14 +72,6 @@ export interface FirestoreExportSnapshot {
     sources?: Array<{ title?: string; url?: string }>;
     createdAt?: string;
   }>;
-  generatedImages: Array<{
-    imageId: string;
-    userId: string;
-    prompt: string;
-    imageUrl?: string;
-    aspectRatio?: string;
-    createdAt?: string;
-  }>;
 }
 
 export interface ActivityExportSnapshot {
@@ -95,7 +86,6 @@ export interface ActivityExportSnapshot {
   srsCards: SRSCard[];
   conceptTimestamps: Record<string, string>;
   feynmanAttempts: FeynmanAttemptRecord[];
-  scratchpads: Array<{ dayNumber: number; wordCount: number; content: string }>;
   pomodoroLogs: Array<{
     id?: string;
     date?: string;
@@ -105,7 +95,6 @@ export interface ActivityExportSnapshot {
   }>;
   youtubeBookmarks: YoutubeTimestampBookmark[];
   rebalancePlan: RebalancePlanState | null;
-  bookReadChapterIds: string[];
 }
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -383,34 +372,6 @@ export function buildNormalizedDatabaseTables(params: {
   });
 
   tables.push({
-    tableName: 'generated_images',
-    fileName: 'generated_images.csv',
-    folder: 'firestore',
-    tier: 'firestore',
-    description: 'Firestore /generatedImages/{imageId} Image Studio prompts & asset references.',
-    primaryKey: 'imageId',
-    sourceLabel: sourceTagFirestore,
-    columns: [
-      { name: 'imageId', type: 'STRING', nullable: false, keyType: 'PK', references: '', description: 'Generated image doc ID' },
-      { name: 'userId', type: 'STRING', nullable: false, keyType: 'FK', references: 'users.uid', description: 'Owner UID' },
-      { name: 'prompt', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Generation prompt' },
-      { name: 'aspectRatio', type: 'STRING', nullable: true, keyType: '', references: '', description: 'Aspect ratio e.g. 16:9' },
-      { name: 'imageUrl', type: 'STRING', nullable: true, keyType: '', references: '', description: 'Asset URI or truncated data prefix' },
-      { name: 'createdAt', type: 'TIMESTAMP', nullable: true, keyType: '', references: '', description: 'ISO creation timestamp' },
-    ],
-    rows: firestore.generatedImages.map((img) => ({
-      imageId: img.imageId,
-      userId: img.userId,
-      prompt: img.prompt,
-      aspectRatio: img.aspectRatio || '16:9',
-      imageUrl: (img.imageUrl || '').startsWith('data:')
-        ? `${img.imageUrl!.slice(0, 64)}...[base64-omitted]`
-        : img.imageUrl || '',
-      createdAt: img.createdAt || '',
-    })),
-  });
-
-  tables.push({
     tableName: 'streak_history_dates',
     fileName: 'streak_history_dates.csv',
     folder: 'firestore',
@@ -478,7 +439,7 @@ export function buildNormalizedDatabaseTables(params: {
     fileName: 'srs_cards.csv',
     folder: 'activity',
     tier: 'activity',
-    description: 'Memory Lab Spaced-Repetition (SM-2) flashcards queue and review scheduling state.',
+    description: 'Daily Planner Spaced-Repetition (SM-2) flashcards queue and review scheduling state.',
     primaryKey: 'id',
     sourceLabel: 'Browser Store (srsCards)',
     columns: [
@@ -597,28 +558,6 @@ export function buildNormalizedDatabaseTables(params: {
   });
 
   tables.push({
-    tableName: 'study_scratchpad_notes',
-    fileName: 'study_scratchpad_notes.csv',
-    folder: 'activity',
-    tier: 'activity',
-    description: 'Per-day Markdown study notes persisted from the Daily Planner Scratchpad.',
-    primaryKey: 'dayNumber',
-    sourceLabel: 'Browser Store (scratchpadNotes)',
-    columns: [
-      { name: 'dayNumber', type: 'INTEGER', nullable: false, keyType: 'PK', references: '', description: 'Study day number' },
-      { name: 'userId', type: 'STRING', nullable: false, keyType: 'FK', references: 'users.uid', description: 'Learner UID' },
-      { name: 'wordCount', type: 'INTEGER', nullable: false, keyType: '', references: '', description: 'Computed word count' },
-      { name: 'noteContent', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Full note text' },
-    ],
-    rows: activity.scratchpads.map((s) => ({
-      dayNumber: s.dayNumber,
-      userId: activity.userId,
-      wordCount: s.wordCount,
-      noteContent: s.content,
-    })),
-  });
-
-  tables.push({
     tableName: 'pomodoro_logs',
     fileName: 'pomodoro_logs.csv',
     folder: 'activity',
@@ -711,26 +650,6 @@ export function buildNormalizedDatabaseTables(params: {
       { name: 'createdAt', type: 'TIMESTAMP', nullable: false, keyType: '', references: '', description: 'Plan generation timestamp' },
     ],
     rows: rebalanceRows,
-  });
-
-  tables.push({
-    tableName: 'book_read_progress',
-    fileName: 'book_read_progress.csv',
-    folder: 'activity',
-    tier: 'activity',
-    description: 'Completed chapters tracked inside the interactive Python & AI Engineering Book reader.',
-    primaryKey: 'userId, chapterId',
-    sourceLabel: 'Browser Store (pythonBookRead)',
-    columns: [
-      { name: 'userId', type: 'STRING', nullable: false, keyType: 'PK,FK', references: 'users.uid', description: 'Learner UID' },
-      { name: 'chapterId', type: 'STRING', nullable: false, keyType: 'PK,FK', references: 'python_book_chapters.chapterId', description: 'Completed chapter ID' },
-      { name: 'completed', type: 'BOOLEAN', nullable: false, keyType: '', references: '', description: 'Completion flag' },
-    ],
-    rows: activity.bookReadChapterIds.map((chId) => ({
-      userId: activity.userId,
-      chapterId: chId,
-      completed: true,
-    })),
   });
 
   // ---------------------------------------------------------------------------
@@ -987,98 +906,6 @@ export function buildNormalizedDatabaseTables(params: {
       averageSalaryINR: r.averageSalaryINR,
       demandLevel: r.demandLevel,
     })),
-  });
-
-  // Python & AI Book normalized tables
-  const bookSectionRows: CsvRowRecord[] = [];
-  const bookQaRows: CsvRowRecord[] = [];
-  PYTHON_AI_BOOK_CHAPTERS.forEach((ch) => {
-    ch.sections.forEach((sec, idx) => {
-      bookSectionRows.push({
-        chapterId: ch.id,
-        sectionOrder: idx + 1,
-        heading: sec.heading,
-        englishBody: sec.englishBody,
-        hinglishBody: sec.hinglishBody,
-      });
-    });
-    ch.interviewQAs.forEach((qa, idx) => {
-      bookQaRows.push({
-        chapterId: ch.id,
-        qaOrder: idx + 1,
-        question: qa.question,
-        englishAnswer: qa.englishAnswer,
-        hinglishAnswer: qa.hinglishAnswer,
-      });
-    });
-  });
-
-  tables.push({
-    tableName: 'python_book_chapters',
-    fileName: 'python_book_chapters.csv',
-    folder: 'curriculum',
-    tier: 'curriculum',
-    description: '12 interactive Python & AI Engineering handbook chapters (Beginner Python to Interview Prep).',
-    primaryKey: 'chapterId',
-    sourceLabel: 'Interactive Book Catalog',
-    columns: [
-      { name: 'chapterId', type: 'STRING', nullable: false, keyType: 'PK', references: '', description: 'Chapter ID ch-01..ch-12' },
-      { name: 'chapterNumber', type: 'INTEGER', nullable: false, keyType: '', references: '', description: 'Sequential number' },
-      { name: 'part', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Book Part I..V' },
-      { name: 'level', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Beginner | Intermediate | Advanced | Interview Prep' },
-      { name: 'roadmapPhase', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Mapped roadmap phase' },
-      { name: 'estMinutes', type: 'INTEGER', nullable: false, keyType: '', references: '', description: 'Estimated read time' },
-      { name: 'title', type: 'STRING', nullable: false, keyType: '', references: '', description: 'English chapter title' },
-      { name: 'hinglishTitle', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Hinglish chapter title' },
-      { name: 'codeTitle', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Runnable lab filename' },
-    ],
-    rows: PYTHON_AI_BOOK_CHAPTERS.map((ch) => ({
-      chapterId: ch.id,
-      chapterNumber: ch.number,
-      part: ch.part,
-      level: ch.level,
-      roadmapPhase: ch.roadmapPhase,
-      estMinutes: ch.estMinutes,
-      title: ch.title,
-      hinglishTitle: ch.hinglishTitle,
-      codeTitle: ch.codeTitle,
-    })),
-  });
-
-  tables.push({
-    tableName: 'python_book_sections',
-    fileName: 'python_book_sections.csv',
-    folder: 'curriculum',
-    tier: 'curriculum',
-    description: '1NF normalized child table of bilingual sections belonging to python_book_chapters.',
-    primaryKey: 'chapterId, sectionOrder',
-    sourceLabel: 'Interactive Book Catalog',
-    columns: [
-      { name: 'chapterId', type: 'STRING', nullable: false, keyType: 'PK,FK', references: 'python_book_chapters.chapterId', description: 'Parent chapter ID' },
-      { name: 'sectionOrder', type: 'INTEGER', nullable: false, keyType: 'PK', references: '', description: '1-based section order' },
-      { name: 'heading', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Section heading' },
-      { name: 'englishBody', type: 'STRING', nullable: false, keyType: '', references: '', description: 'English explanation' },
-      { name: 'hinglishBody', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Hinglish explanation' },
-    ],
-    rows: bookSectionRows,
-  });
-
-  tables.push({
-    tableName: 'python_book_interview_qa',
-    fileName: 'python_book_interview_qa.csv',
-    folder: 'curriculum',
-    tier: 'curriculum',
-    description: '1NF normalized child table of interview preparation Q&As per Python/AI Book chapter.',
-    primaryKey: 'chapterId, qaOrder',
-    sourceLabel: 'Interactive Book Catalog',
-    columns: [
-      { name: 'chapterId', type: 'STRING', nullable: false, keyType: 'PK,FK', references: 'python_book_chapters.chapterId', description: 'Parent chapter ID' },
-      { name: 'qaOrder', type: 'INTEGER', nullable: false, keyType: 'PK', references: '', description: '1-based Q&A order' },
-      { name: 'question', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Interview question' },
-      { name: 'englishAnswer', type: 'STRING', nullable: false, keyType: '', references: '', description: 'English answer' },
-      { name: 'hinglishAnswer', type: 'STRING', nullable: false, keyType: '', references: '', description: 'Hinglish answer' },
-    ],
-    rows: bookQaRows,
   });
 
   const evaluatedBadges = evaluateUserBadges(

@@ -113,8 +113,7 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
           {serialScheduleTabs.map((tab, idx) => {
             const Icon = tab.icon;
             const isCareersTab = tab.id === 'careers';
-            const isActive =
-              activeTab === tab.id || (isCareersTab && activeTab === 'career-kit');
+            const isActive = activeTab === tab.id;
             const isYoutube = tab.id === 'hindi-playlists';
 
             return (
@@ -227,7 +226,7 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
               type="button"
               onClick={() => {
                 onSelectCareerId('master-ai');
-                if (activeTab === 'careers' || activeTab === 'career-kit') {
+                if (activeTab === 'careers') {
                   setActiveTab('twenty-month-plan');
                 }
               }}

@@ -27,7 +27,6 @@ export interface YoutubeTimestampBookmark {
 
 const REBALANCE_PLAN_KEY = 'ai_mastery_rebalance_plan_v1';
 const YOUTUBE_BOOKMARKS_KEY = 'ai_mastery_yt_timestamps_v1';
-const SCRATCHPAD_PREFIX = 'ai_mastery_scratchpad_day_';
 
 export function loadRebalancePlan(): RebalancePlanState | null {
   try {
@@ -146,16 +145,6 @@ export function addYoutubeTimestampBookmark(params: {
   const existing = loadYoutubeBookmarks();
   const next = [entry, ...existing];
   saveYoutubeBookmarks(next);
-
-  // Append automatically into Study Scratchpad for linkedDay
-  try {
-    const key = `${SCRATCHPAD_PREFIX}${safeDay}`;
-    const prevText = localStorage.getItem(key) || '';
-    const noteLine = `[YT ${cleanTs} · ${params.playlistTitle}] ${cleanNote}`;
-    const updatedText = prevText.trim() ? `${prevText.trimEnd()}\n${noteLine}` : noteLine;
-    localStorage.setItem(key, updatedText);
-    window.dispatchEvent(new CustomEvent('neuroforge-scratchpad-updated', { detail: { dayNumber: safeDay } }));
-  } catch {}
 
   return next;
 }
@@ -331,53 +320,7 @@ export function computeTimeBudgetDeficit(
 }
 
 /* ------------------------------------------------------------------
- * 2. Deliverable Checklists & Proof-of-Work Records (Master Plan)
- * ------------------------------------------------------------------ */
-
-export interface DeliverableProofRecord {
-  key: string; // e.g. "20:m1:0" (totalMonths:monthNumber:deliverableIdx)
-  completed: boolean;
-  githubUrl: string;
-  demoUrl: string;
-  reflectionNote: string;
-  updatedAt: string;
-}
-
-const DELIVERABLE_PROOFS_KEY = 'tensorplay_deliverable_proofs_v1';
-
-export function sanitizeExternalUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
-  return '';
-}
-
-export function loadDeliverableProofs(): Record<string, DeliverableProofRecord> {
-  try {
-    const raw = localStorage.getItem(DELIVERABLE_PROOFS_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveDeliverableProof(
-  record: DeliverableProofRecord
-): Record<string, DeliverableProofRecord> {
-  const all = loadDeliverableProofs();
-  all[record.key] = {
-    ...record,
-    updatedAt: new Date().toISOString()
-  };
-  try {
-    localStorage.setItem(DELIVERABLE_PROOFS_KEY, JSON.stringify(all));
-  } catch {}
-  return all;
-}
-
-/* ------------------------------------------------------------------
- * 3. Mock Interview Drill Self-Rating Persistence
+ * 2. Mock Interview Drill Self-Rating Persistence
  * ------------------------------------------------------------------ */
 
 export type DrillRatingLevel = 'Shaky' | 'Good' | 'Solid';
