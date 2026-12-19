@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   User,
   signInWithPopup,
@@ -59,7 +59,7 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   saveProgress: (data: CloudProgressPayload) => Promise<void>;
   loadProgress: () => Promise<Partial<CloudProgressPayload> | null>;
-  subscribeProgress: (onUpdate: (data: Partial<CloudProgressPayload>) => void) => () => void;
+  subscribeProgress: (onUpdate: (data: Partial<CloudProgressPayload> | null) => void) => () => void;
   saveTutorMessage: (sessionId: string, msg: TutorCloudMessage) => Promise<void>;
   loadTutorMessages: (sessionId: string) => Promise<TutorCloudMessage[]>;
 }
@@ -112,32 +112,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const lastSyncedUserUidRef = useRef<string | null>(null);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       setLoading(false);
 
-      if (currentUser && dbMode === 'firestore-cloud') {
-        const userRef = doc(db, 'users', currentUser.uid);
-        try {
-          await setDoc(
-            userRef,
-            {
-              uid: currentUser.uid,
-              email: currentUser.email || '',
-              displayName: currentUser.displayName || '',
-              photoURL: currentUser.photoURL || '',
-              updatedAt: new Date().toISOString()
-            },
-            { merge: true }
-          );
-          setSyncState('synced');
-        } catch (error) {
-          setSyncState('error');
-          handleFirestoreError(error, OperationType.WRITE, `users/${currentUser.uid}`);
-        }
-      } else {
+      if (!currentUser) {
+        lastSyncedUserUidRef.current = null;
         setSyncState('local-only');
+        return;
+      }
+
+      if (dbMode !== 'firestore-cloud') {
+        setSyncState('local-only');
+        return;
+      }
+
+      // Avoid rewriting the user profile doc on every dbMode toggle or duplicate auth event
+      if (lastSyncedUserUidRef.current === currentUser.uid) {
+        setSyncState('synced');
+        return;
+      }
+
+      const userRef = doc(db, 'users', currentUser.uid);
+      try {
+        await setDoc(
+          userRef,
+          {
+            uid: currentUser.uid,
+            email: currentUser.email || '',
+            displayName: currentUser.displayName || '',
+            photoURL: currentUser.photoURL || '',
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        );
+        lastSyncedUserUidRef.current = currentUser.uid;
+        setSyncState('synced');
+      } catch (error) {
+        setSyncState('error');
+        handleFirestoreError(error, OperationType.WRITE, `users/${currentUser.uid}`);
       }
     });
 
@@ -218,7 +234,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [dbMode]);
 
   const subscribeProgress = useCallback(
-    (onUpdate: (data: Partial<CloudProgressPayload>) => void) => {
+    (onUpdate: (data: Partial<CloudProgressPayload> | null) => void) => {
       if (!auth.currentUser || dbMode === 'local-browser') {
         return () => {};
       }
@@ -229,10 +245,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         (snap) => {
           if (snap.exists()) {
             onUpdate(snap.data() as Partial<CloudProgressPayload>);
-            setSyncState('synced');
-            const nowIso = new Date().toISOString();
-            setLastSyncedAt(nowIso);
+          } else {
+            onUpdate(null);
           }
+          setSyncState('synced');
+          const nowIso = new Date().toISOString();
+          setLastSyncedAt(nowIso);
         },
         (error) => {
           setSyncState('error');

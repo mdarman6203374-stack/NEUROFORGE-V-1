@@ -11,6 +11,7 @@ import {
   SchedulePace,
   TechCareerTrack,
 } from '../types';
+import { buildYoutubeSearchUrl } from '../utils/planMeta';
 
 export const CAREER_TRACK_CATEGORIES: CareerTrackCategory[] = [
   'Software & Web',
@@ -127,14 +128,21 @@ function buildCareerProjectDetails(
   };
 }
 
+const CAREER_ROADMAP_CACHE = new Map<string, RoadmapPhase[]>();
+const CAREER_SCHEDULE_CACHE = new Map<string, DailyTask[]>();
+
 export function generateCareerRoadmapPhases(careerId: string): RoadmapPhase[] {
-  const career = getCareerTrackById(careerId);
+  const resolved = resolveCareerId(careerId);
+  const cached = CAREER_ROADMAP_CACHE.get(resolved);
+  if (cached) return cached;
+
+  const career = getCareerTrackById(resolved);
   const projectA =
     career.recommendedProjects[0] || `${career.title} Production Core System`;
   const projectB =
     career.recommendedProjects[1] || `${career.title} Next-Gen Capstone`;
 
-  return career.phases.map((phase) => {
+  const phases = career.phases.map((phase) => {
     const phaseYoutube = career.youtubePlaylists.filter(
       (yt) => yt.phaseMapped === phase.phaseNumber
     );
@@ -145,9 +153,7 @@ export function generateCareerRoadmapPhases(careerId: string): RoadmapPhase[] {
       channelName: `${yt.channelName} (${yt.languageTag})`,
       channelUrl: yt.channelUrl,
       playlistTitle: yt.playlistTitle,
-      playlistUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(
-        yt.playlistSearchQuery
-      )}`,
+      playlistUrl: buildYoutubeSearchUrl(yt.playlistSearchQuery),
       hostName: yt.channelName,
       whyRecommended: yt.whyRecommended,
       hinglishTip: `Phase ${phase.phaseNumber} ke concepts cover karte waqt ${yt.channelName} ki playlist follow karein aur saath mein hands-on practice karein.`,
@@ -187,13 +193,21 @@ export function generateCareerRoadmapPhases(careerId: string): RoadmapPhase[] {
       keyMilestones: phase.concepts.map((c) => `Master ${c.title}`),
     };
   });
+
+  CAREER_ROADMAP_CACHE.set(resolved, phases);
+  return phases;
 }
 
 export function generateCareerDailySchedule(
   careerId: string,
   pace: SchedulePace
 ): DailyTask[] {
-  const career = getCareerTrackById(careerId);
+  const resolved = resolveCareerId(careerId);
+  const cacheKey = `${resolved}::${pace}`;
+  const cached = CAREER_SCHEDULE_CACHE.get(cacheKey);
+  if (cached) return cached;
+
+  const career = getCareerTrackById(resolved);
   const planMeta = getCareerPlanMeta(pace);
   const dailyDurationMins = PACE_DAY_MINUTES[pace] || planMeta.dailyMins || 120;
   const totalDays = planMeta.days;
@@ -319,5 +333,6 @@ export function generateCareerDailySchedule(
     }
   });
 
+  CAREER_SCHEDULE_CACHE.set(cacheKey, tasks);
   return tasks;
 }

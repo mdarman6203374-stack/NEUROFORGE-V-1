@@ -21,8 +21,8 @@ export async function testFirestoreConnection() {
   }
 }
 
-// Call test connection
-testFirestoreConnection();
+// Exported for optional manual diagnostics; do not auto-run on initial page load
+// so startup makes zero background Firestore reads before the user signs in.
 
 export enum OperationType {
   CREATE = 'create',

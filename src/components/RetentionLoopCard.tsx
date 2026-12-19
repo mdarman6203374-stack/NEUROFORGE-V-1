@@ -20,6 +20,7 @@ import {
 import { DailyTask, Language } from '../types';
 import { SessionTimerController } from '../utils/useSessionTimer';
 import { RoutineBlockId } from '../utils/studySessionLoop';
+import { buildYoutubeSearchUrl } from '../utils/planMeta';
 import {
   daysUntilDateKey,
   getDueReviewItems,
@@ -395,9 +396,7 @@ export const RetentionLoopCard: React.FC<RetentionLoopCardProps> = ({
               </div>
             </div>
             <a
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                activeTask.playlistSearchQuery
-              )}`}
+              href={buildYoutubeSearchUrl(activeTask.playlistSearchQuery)}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors whitespace-nowrap shrink-0"

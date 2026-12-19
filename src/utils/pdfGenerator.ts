@@ -3,6 +3,7 @@ import { ROADMAP_PHASES } from '../data/roadmapData';
 import { generateMasterPlanForMonths, TIMELINE_TRACK_CONFIGS } from '../data/twentyMonthMasterPlanData';
 import { generateDailySchedule } from '../data/dailyScheduleData';
 import { SchedulePace, Language, MasterPlanMonths, StreakState } from '../types';
+import { getMasterPlanMonths } from './planMeta';
 
 interface GeneratePdfOptions {
   pace: SchedulePace;
@@ -133,16 +134,7 @@ export const generateRoadmapPdf = (options: GeneratePdfOptions): void => {
   y += 29;
 
   // --- MASTER PLAN SUMMARY (20 / 16 / 14 / 12 MONTHS) ---
-  const masterMonths: MasterPlanMonths | null =
-    pace === '20-months'
-      ? 20
-      : pace === '16-months'
-      ? 16
-      : pace === '14-months'
-      ? 14
-      : pace === '12-months'
-      ? 12
-      : null;
+  const masterMonths: MasterPlanMonths | null = getMasterPlanMonths(pace);
 
   if (masterMonths) {
     const planRows = generateMasterPlanForMonths(masterMonths);

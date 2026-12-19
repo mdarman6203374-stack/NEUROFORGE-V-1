@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarCheck2, Check, EyeOff, Target } from 'lucide-react';
 import { Language } from '../types';
+import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 
 interface DailyGoalRingProps {
   isTodayCompleted: boolean;
@@ -80,23 +81,7 @@ export const DailyGoalRing: React.FC<DailyGoalRingProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
+  useDismissOnOutsideClick(containerRef, isOpen, () => setIsOpen(false));
 
   // Compact header ring geometry
   const smRadius = 9.5;

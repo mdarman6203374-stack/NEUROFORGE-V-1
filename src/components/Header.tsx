@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Sun,
   Moon,
@@ -27,10 +27,13 @@ import { ComputedSunTimes } from '../utils/sunTimes';
 import { StreakTracker } from './StreakTracker';
 import { DailyGoalRing } from './DailyGoalRing';
 import { SettingsMenu } from './SettingsMenu';
-import { TotpAuthenticatorModal } from './TotpAuthenticatorModal';
+const TotpAuthenticatorModal = lazy(() =>
+  import('./TotpAuthenticatorModal').then((m) => ({ default: m.TotpAuthenticatorModal }))
+);
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../firebase/authContext';
-import { ALL_40_TECH_CAREERS, CAREER_TRACK_CATEGORIES } from '../data/techCareersCatalog';
+import { CareerSelectOptions } from './CareerSelectOptions';
+import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 
 interface HeaderProps {
   activeTab: string;
@@ -229,24 +232,7 @@ export const Header: React.FC<HeaderProps> = ({
     });
   };
 
-  // Close 3-lines menu on Escape or click outside
-  useEffect(() => {
-    if (!isMenuOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsMenuOpen(false);
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isMenuOpen]);
+  useDismissOnOutsideClick(headerRef, isMenuOpen, () => setIsMenuOpen(false));
 
   const handleSelectNav = (tabId: string) => {
     setActiveTab(tabId);
@@ -316,16 +302,7 @@ export const Header: React.FC<HeaderProps> = ({
                   title="Switch global career curriculum across Roadmap, Daily Planner & YouTube Playlists"
                   className="w-full h-9 pl-8 pr-6 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate cursor-pointer transition-colors"
                 >
-                  <option value="master-ai">AI Engineering Master Plan</option>
-                  {CAREER_TRACK_CATEGORIES.map((cat) => (
-                    <optgroup key={cat} label={cat}>
-                      {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
-                        <option key={career.id} value={career.id}>
-                          #{String(career.rank).padStart(2, '0')} {career.title}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
+                  <CareerSelectOptions masterLabel="AI Engineering Master Plan" />
                 </select>
               </div>
             </div>
@@ -566,16 +543,7 @@ export const Header: React.FC<HeaderProps> = ({
                     }}
                     className="w-full h-9 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
                   >
-                    <option value="master-ai">AI Engineering Master Plan</option>
-                    {CAREER_TRACK_CATEGORIES.map((cat) => (
-                      <optgroup key={cat} label={cat}>
-                        {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
-                          <option key={career.id} value={career.id}>
-                            #{String(career.rank).padStart(2, '0')} {career.title}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
+                    <CareerSelectOptions masterLabel="AI Engineering Master Plan" />
                   </select>
                 </div>
               )}
@@ -595,11 +563,15 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      <TotpAuthenticatorModal
-        isOpen={isTotpModalOpen}
-        onClose={() => setIsTotpModalOpen(false)}
-        language={language}
-      />
+      {isTotpModalOpen && (
+        <Suspense fallback={null}>
+          <TotpAuthenticatorModal
+            isOpen={isTotpModalOpen}
+            onClose={() => setIsTotpModalOpen(false)}
+            language={language}
+          />
+        </Suspense>
+      )}
     </header>
   );
 };

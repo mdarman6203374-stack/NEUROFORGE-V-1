@@ -14,6 +14,9 @@ import { Language, SchedulePace, TechCareerTrack } from '../types';
 import { generateCareerDailySchedule } from '../data/techCareersCatalog';
 import { ROADMAP_PHASES } from '../data/roadmapData';
 import { generateDailySchedule } from '../data/dailyScheduleData';
+import { buildYoutubeSearchUrl } from '../utils/planMeta';
+
+export { buildYoutubeSearchUrl };
 
 export interface UnifiedPhasePlaylist {
   serialNumber: number;
@@ -41,9 +44,6 @@ export interface UnifiedPhaseItem {
   }>;
   playlists: UnifiedPhasePlaylist[];
 }
-
-export const buildYoutubeSearchUrl = (query: string) =>
-  `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 
 export function buildCareerPhaseItems(
   career: TechCareerTrack,

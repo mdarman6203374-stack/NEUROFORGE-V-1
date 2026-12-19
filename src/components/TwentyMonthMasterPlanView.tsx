@@ -15,6 +15,7 @@ import {
 import { Language, MasterPlanMonths, SchedulePace } from '../types';
 import { StudyCountdownTimer, RoutineBlockId } from './StudyCountdownTimer';
 import { MasterPlanPrepSuite } from './MasterPlanPrepSuite';
+import { getMasterPlanMonths } from '../utils/planMeta';
 
 interface TwentyMonthMasterPlanViewProps {
   language: Language;
@@ -33,14 +34,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
   onSelectPace,
   onNavigateToDay
 }) => {
-  const initialMonths: MasterPlanMonths =
-    pace === '16-months'
-      ? 16
-      : pace === '14-months'
-      ? 14
-      : pace === '12-months'
-      ? 12
-      : 20;
+  const initialMonths: MasterPlanMonths = getMasterPlanMonths(pace) ?? 20;
 
   const [selectedMonths, setSelectedMonths] = useState<MasterPlanMonths>(initialMonths);
   const [selectedPhaseSection, setSelectedPhaseSection] = useState<string>('All');

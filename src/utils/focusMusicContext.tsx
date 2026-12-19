@@ -177,18 +177,26 @@ export const FocusMusicProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     rainEngineRef.current = { ctx, gain, sources: [source, lfo] };
   };
 
+  const [audioReady, setAudioReady] = useState<boolean>(false);
+
   const activeStream = useMemo(
     () => FOCUS_AUDIO_STREAMS.find((s) => s.id === selectedStreamId) || FOCUS_AUDIO_STREAMS[0],
     [selectedStreamId]
   );
 
-  const activeAudioSrc = useMemo(() => {
-    const cached = urlCacheRef.current[activeStream.id];
+  const ensureStreamUrl = (stream: FocusAudioStream): string => {
+    const cached = urlCacheRef.current[stream.id];
     if (cached) return cached;
-    const generated = buildFocusStreamWavUrl(activeStream);
-    urlCacheRef.current[activeStream.id] = generated;
+    const generated = buildFocusStreamWavUrl(stream);
+    urlCacheRef.current[stream.id] = generated;
     return generated;
-  }, [activeStream]);
+  };
+
+  // Only synthesize WAV blob once user has initiated playback
+  const activeAudioSrc = useMemo(() => {
+    if (!audioReady) return undefined;
+    return ensureStreamUrl(activeStream);
+  }, [audioReady, activeStream]);
 
   useEffect(() => {
     try {
@@ -225,7 +233,7 @@ export const FocusMusicProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   useEffect(() => {
     const el = audioRef.current;
-    if (!el) return;
+    if (!el || !activeAudioSrc) return;
     el.src = activeAudioSrc;
     el.load();
     setCurrentTime(0);
@@ -260,6 +268,14 @@ export const FocusMusicProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setIsPlaying(false);
     } else {
       try {
+        if (!audioReady) {
+          setAudioReady(true);
+        }
+        const url = ensureStreamUrl(activeStream);
+        if (el.src !== url) {
+          el.src = url;
+          el.load();
+        }
         el.volume = isMuted ? 0 : volume;
         await el.play();
         if (rainVolume > 0) ensureRainEngine(rainVolume, isMuted);
@@ -278,6 +294,7 @@ export const FocusMusicProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return;
     }
     if (autoPlay) {
+      setAudioReady(true);
       isPlayingRef.current = true;
       setIsPlaying(true);
     }
@@ -339,7 +356,7 @@ export const FocusMusicProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         ref={audioRef}
         src={activeAudioSrc}
         loop
-        preload="auto"
+        preload="none"
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
         onPlay={() => setIsPlaying(true)}

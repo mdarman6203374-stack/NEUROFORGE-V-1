@@ -25,52 +25,32 @@ export const DailyQuoteBanner: React.FC<DailyQuoteBannerProps> = ({ language }) 
       return false;
     }
   });
-  const [quote, setQuote] = useState<DailyTechQuote | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [quote, setQuote] = useState<DailyTechQuote>(() => getDailyQuoteForDate(todayKey));
+  const [isLoading] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
   const fetchQuote = useCallback(
-    async (random = false, excludeId?: string) => {
+    (random = false, excludeId?: string) => {
       if (random) {
         setIsRefreshing(true);
-      } else {
-        setIsLoading(true);
+        setQuote(getRandomTechQuote(excludeId));
+        window.setTimeout(() => setIsRefreshing(false), 180);
+        return;
       }
-
-      try {
-        const params = new URLSearchParams();
-        params.set('date', todayKey);
-        if (random) {
-          params.set('random', 'true');
-          if (excludeId) params.set('exclude', excludeId);
-        }
-
-        const res = await fetch(`/api/v1/quotes/daily?${params.toString()}`);
-        if (res.ok) {
-          const payload = await res.json();
-          if (payload?.quote?.text) {
-            setQuote(payload.quote);
-            return;
-          }
-        }
-        setQuote(random ? getRandomTechQuote(excludeId) : getDailyQuoteForDate(todayKey));
-      } catch {
-        setQuote(random ? getRandomTechQuote(excludeId) : getDailyQuoteForDate(todayKey));
-      } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
-      }
+      setQuote(getDailyQuoteForDate(todayKey));
     },
     [todayKey]
   );
 
-  // Fetch daily quote when the user opens the app
+  // Sync quote cleanly if the local calendar date rolls over while the tab stays open
+  const lastDateRef = React.useRef<string>(todayKey);
   useEffect(() => {
-    if (!dismissed) {
-      fetchQuote(false);
+    if (!dismissed && lastDateRef.current !== todayKey) {
+      lastDateRef.current = todayKey;
+      setQuote(getDailyQuoteForDate(todayKey));
     }
-  }, [dismissed, fetchQuote]);
+  }, [dismissed, todayKey]);
 
   const handleDismiss = () => {
     setDismissed(true);

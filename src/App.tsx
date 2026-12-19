@@ -1,29 +1,71 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from 'react';
 import { Header } from './components/Header';
 import { HomeDashboardView } from './components/HomeDashboardView';
-import { RoadmapView } from './components/RoadmapView';
-import { DailySchedulerView } from './components/DailySchedulerView';
-import { TwentyMonthMasterPlanView } from './components/TwentyMonthMasterPlanView';
-import { HindiChannelsView } from './components/HindiChannelsView';
-import { FutureProjectsLab } from './components/FutureProjectsLab';
-import { CareersView } from './components/CareersView';
-import { CareerRoadmapsDirectoryView } from './components/CareerRoadmapsDirectoryView';
-import { FutureOutlookView } from './components/FutureOutlookView';
-import { ProjectDetailModal } from './components/ProjectDetailModal';
-import { ExportModal, RestoredBackupPayload } from './components/ExportModal';
-import { StreakCelebrationModal } from './components/StreakCelebrationModal';
-import { GeminiChatbotView } from './components/GeminiChatbotView';
-import { FloatingAiTutor } from './components/FloatingAiTutor';
 import { LoadingPage } from './components/LoadingPage';
 import { ScheduleQuickTabs } from './components/ScheduleQuickTabs';
-import { AchievementsView } from './components/AchievementsView';
 import { DailyQuoteBanner } from './components/DailyQuoteBanner';
-import { DatasetCleanerLab } from './components/DatasetCleanerLab';
-import { DatabaseCsvCenterView } from './components/DatabaseCsvCenterView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { FocusModeMusicBar } from './components/FocusModeMusicBar';
+import type { RestoredBackupPayload } from './components/ExportModal';
 import { FocusMusicProvider } from './utils/focusMusicContext';
 import { useAuth } from './firebase/authContext';
+
+const RoadmapView = lazy(() =>
+  import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
+);
+const DailySchedulerView = lazy(() =>
+  import('./components/DailySchedulerView').then((m) => ({ default: m.DailySchedulerView }))
+);
+const TwentyMonthMasterPlanView = lazy(() =>
+  import('./components/TwentyMonthMasterPlanView').then((m) => ({
+    default: m.TwentyMonthMasterPlanView
+  }))
+);
+const HindiChannelsView = lazy(() =>
+  import('./components/HindiChannelsView').then((m) => ({ default: m.HindiChannelsView }))
+);
+const FutureProjectsLab = lazy(() =>
+  import('./components/FutureProjectsLab').then((m) => ({ default: m.FutureProjectsLab }))
+);
+const CareersView = lazy(() =>
+  import('./components/CareersView').then((m) => ({ default: m.CareersView }))
+);
+const CareerRoadmapsDirectoryView = lazy(() =>
+  import('./components/CareerRoadmapsDirectoryView').then((m) => ({
+    default: m.CareerRoadmapsDirectoryView
+  }))
+);
+const FutureOutlookView = lazy(() =>
+  import('./components/FutureOutlookView').then((m) => ({ default: m.FutureOutlookView }))
+);
+const GeminiChatbotView = lazy(() =>
+  import('./components/GeminiChatbotView').then((m) => ({ default: m.GeminiChatbotView }))
+);
+const AchievementsView = lazy(() =>
+  import('./components/AchievementsView').then((m) => ({ default: m.AchievementsView }))
+);
+const DatasetCleanerLab = lazy(() =>
+  import('./components/DatasetCleanerLab').then((m) => ({ default: m.DatasetCleanerLab }))
+);
+const DatabaseCsvCenterView = lazy(() =>
+  import('./components/DatabaseCsvCenterView').then((m) => ({ default: m.DatabaseCsvCenterView }))
+);
+const ProjectDetailModal = lazy(() =>
+  import('./components/ProjectDetailModal').then((m) => ({ default: m.ProjectDetailModal }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const StreakCelebrationModal = lazy(() =>
+  import('./components/StreakCelebrationModal').then((m) => ({
+    default: m.StreakCelebrationModal
+  }))
+);
+const FloatingAiTutor = lazy(() =>
+  import('./components/FloatingAiTutor').then((m) => ({ default: m.FloatingAiTutor }))
+);
+const FocusModeMusicBar = lazy(() =>
+  import('./components/FocusModeMusicBar').then((m) => ({ default: m.FocusModeMusicBar }))
+);
 import {
   Language,
   SchedulePace,
@@ -71,7 +113,7 @@ const DEFAULT_REMINDER_CONFIG: StudyReminderConfig = {
 };
 
 export default function App() {
-  const { user, loading: isAuthLoading, dbMode, signInWithGoogle, saveProgress, loadProgress, subscribeProgress } = useAuth();
+  const { user, loading: isAuthLoading, dbMode, signInWithGoogle, saveProgress, subscribeProgress } = useAuth();
   const [showLoadingScreen, setShowLoadingScreen] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [language, setLanguage] = useState<Language>('hinglish');
@@ -219,7 +261,15 @@ export default function App() {
   // Recompute local sunrise & sunset periodically and when tab becomes visible
   useEffect(() => {
     const refreshSolarSchedule = () => {
-      setSunTimes(computeSunTimes(new Date(), sunLocation.latitude, sunLocation.longitude));
+      const next = computeSunTimes(new Date(), sunLocation.latitude, sunLocation.longitude);
+      setSunTimes((prev) =>
+        prev.isDarkNow === next.isDarkNow &&
+        prev.sunriseFormatted === next.sunriseFormatted &&
+        prev.sunsetFormatted === next.sunsetFormatted &&
+        prev.status === next.status
+          ? prev
+          : next
+      );
     };
 
     refreshSolarSchedule();
@@ -375,7 +425,22 @@ export default function App() {
   }, [reminderConfig, pace, completedDays, language]);
 
   const lastCloudFingerprintRef = useRef<string>('');
+  const hasReceivedCloudSnapshotRef = useRef<boolean>(false);
   const syncTimerRef = useRef<number | null>(null);
+  const latestLocalStateRef = useRef({
+    completedConcepts,
+    completedDays,
+    pace,
+    reminderConfig,
+    streakState
+  });
+  latestLocalStateRef.current = {
+    completedConcepts,
+    completedDays,
+    pace,
+    reminderConfig,
+    streakState
+  };
 
   const computeProgressFingerprint = (payload: {
     completedConcepts: string[];
@@ -405,32 +470,55 @@ export default function App() {
       }
     });
 
-  // Load and subscribe in real time to user progress from Firestore when authenticated
+  // Subscribe in real time to user progress from Firestore when authenticated (onSnapshot delivers initial doc)
   useEffect(() => {
+    hasReceivedCloudSnapshotRef.current = false;
+    lastCloudFingerprintRef.current = '';
+
+    if (!user || dbMode !== 'firestore-cloud') {
+      return;
+    }
+
     const applyRemote = (remoteData: any) => {
+      hasReceivedCloudSnapshotRef.current = true;
       if (!remoteData) return;
 
-      const nextConcepts: string[] = Array.isArray(remoteData.completedConcepts)
+      const current = latestLocalStateRef.current;
+
+      const hasRemoteConcepts =
+        Array.isArray(remoteData.completedConcepts) && remoteData.completedConcepts.length > 0;
+      const nextConcepts: string[] = hasRemoteConcepts
         ? remoteData.completedConcepts
-        : completedConcepts;
-      const nextDays: number[] = Array.isArray(remoteData.completedDays)
+        : current.completedConcepts;
+
+      const hasRemoteDays =
+        Array.isArray(remoteData.completedDays) && remoteData.completedDays.length > 0;
+      const nextDays: number[] = hasRemoteDays
         ? remoteData.completedDays
-        : completedDays;
-      const nextPace: SchedulePace = (remoteData.preferredPace as SchedulePace) || pace;
+        : current.completedDays;
+
+      const nextPace: SchedulePace = (remoteData.preferredPace as SchedulePace) || current.pace;
       const nextReminder: StudyReminderConfig = remoteData.studyReminder
-        ? { ...reminderConfig, ...remoteData.studyReminder }
-        : reminderConfig;
+        ? { ...current.reminderConfig, ...remoteData.studyReminder }
+        : current.reminderConfig;
       const nextCurrentStreak =
-        remoteData.currentStreak !== undefined ? remoteData.currentStreak : streakState.currentStreak;
+        remoteData.currentStreak !== undefined
+          ? remoteData.currentStreak
+          : current.streakState.currentStreak;
       const nextLongestStreak =
-        remoteData.longestStreak !== undefined ? remoteData.longestStreak : streakState.longestStreak;
+        remoteData.longestStreak !== undefined
+          ? remoteData.longestStreak
+          : current.streakState.longestStreak;
       const nextLastCompletedDate =
         remoteData.lastCompletedDate !== undefined
           ? remoteData.lastCompletedDate
-          : streakState.lastCompletedDate;
+          : current.streakState.lastCompletedDate;
       const nextTimestamps = Array.isArray(remoteData.streakCompletionTimestamps)
-        ? mergeCompletionTimestamps(streakState.completionTimestamps, remoteData.streakCompletionTimestamps)
-        : sanitizeCompletionTimestamps(streakState.completionTimestamps || []);
+        ? mergeCompletionTimestamps(
+            current.streakState.completionTimestamps,
+            remoteData.streakCompletionTimestamps
+          )
+        : sanitizeCompletionTimestamps(current.streakState.completionTimestamps || []);
 
       const incomingFp = computeProgressFingerprint({
         completedConcepts: nextConcepts,
@@ -443,18 +531,18 @@ export default function App() {
         reminderConfig: nextReminder
       });
 
-      // Record cloud snapshot fingerprint BEFORE updating state so write effect does not echo back
+      // Record effective state fingerprint BEFORE updating state so write effect does not echo back
       if (incomingFp === lastCloudFingerprintRef.current) {
         return;
       }
       lastCloudFingerprintRef.current = incomingFp;
 
-      if (Array.isArray(remoteData.completedConcepts) && remoteData.completedConcepts.length > 0) {
+      if (hasRemoteConcepts) {
         setCompletedConcepts((prev) =>
           JSON.stringify([...prev].sort()) === JSON.stringify([...nextConcepts].sort()) ? prev : nextConcepts
         );
       }
-      if (Array.isArray(remoteData.completedDays) && remoteData.completedDays.length > 0) {
+      if (hasRemoteDays) {
         setCompletedDays((prev) =>
           JSON.stringify([...prev].sort((a, b) => a - b)) ===
           JSON.stringify([...nextDays].sort((a, b) => a - b))
@@ -462,7 +550,7 @@ export default function App() {
             : nextDays
         );
       }
-      if (remoteData.preferredPace && remoteData.preferredPace !== pace) {
+      if (remoteData.preferredPace && remoteData.preferredPace !== current.pace) {
         setPace(nextPace);
       }
       if (remoteData.studyReminder) {
@@ -498,16 +586,13 @@ export default function App() {
       }
     };
 
-    if (user && dbMode === 'firestore-cloud') {
-      loadProgress().then(applyRemote).catch(() => {});
-      const unsub = subscribeProgress(applyRemote);
-      return () => unsub();
-    }
-  }, [user, dbMode]);
+    const unsub = subscribeProgress(applyRemote);
+    return () => unsub();
+  }, [user, dbMode, subscribeProgress]);
 
   // Debounced sync to Firestore whenever local progress actually diverges from last cloud snapshot
   useEffect(() => {
-    if (!user || dbMode !== 'firestore-cloud') return;
+    if (!user || dbMode !== 'firestore-cloud' || !hasReceivedCloudSnapshotRef.current) return;
 
     const cleanTimestamps = sanitizeCompletionTimestamps(streakState.completionTimestamps || []);
     const currentFp = computeProgressFingerprint({
@@ -543,14 +628,14 @@ export default function App() {
       }).catch((err) => {
         console.warn('Background Firestore sync skipped:', err?.message || err);
       });
-    }, 450);
+    }, 600);
 
     return () => {
       if (syncTimerRef.current) {
         window.clearTimeout(syncTimerRef.current);
       }
     };
-  }, [completedConcepts, completedDays, streakState, pace, reminderConfig, user, dbMode]);
+  }, [completedConcepts, completedDays, streakState, pace, reminderConfig, user, dbMode, saveProgress]);
 
   // Auto-adapt study reminder time whenever historical Firestore streak completion timestamps update
   useEffect(() => {
@@ -568,7 +653,23 @@ export default function App() {
     }
   }, [streakState.completionTimestamps, reminderConfig.adaptiveMode, language]);
 
-  const totalConceptsCount = ROADMAP_PHASES.flatMap((p) => p.concepts).length;
+  const totalConceptsCount = useMemo(
+    () => ROADMAP_PHASES.flatMap((p) => p.concepts).length,
+    []
+  );
+
+  const quickTabConcepts = useMemo(
+    () =>
+      selectedCareerId === 'master-ai'
+        ? ROADMAP_PHASES.flatMap((p) => p.concepts)
+        : generateCareerRoadmapPhases(selectedCareerId).flatMap((p) => p.concepts),
+    [selectedCareerId]
+  );
+
+  const quickTabDoneConcepts = useMemo(
+    () => quickTabConcepts.filter((c) => completedConcepts.includes(c.id)).length,
+    [quickTabConcepts, completedConcepts]
+  );
 
   const learnerContext: LearnerTutorContext = {
     language,
@@ -602,18 +703,8 @@ export default function App() {
     }
   };
 
-  const toggleDay = (day: number) => {
-    const isCompleting = !completedDays.includes(day);
-    let newDays: number[];
-    if (completedDays.includes(day)) {
-      newDays = completedDays.filter((d) => d !== day);
-    } else {
-      newDays = [...completedDays, day];
-    }
-    setCompletedDays(newDays);
-
+  const applyDayStreakDelta = (isCompleting: boolean) => {
     const todayStr = new Date().toISOString().split('T')[0];
-
     if (isCompleting) {
       const newStreak = streakState.currentStreak + 1;
       const newLongest = Math.max(streakState.longestStreak, newStreak);
@@ -635,6 +726,14 @@ export default function App() {
     }
   };
 
+  const toggleDay = (day: number) => {
+    const isCompleting = !completedDays.includes(day);
+    setCompletedDays(
+      isCompleting ? [...completedDays, day] : completedDays.filter((d) => d !== day)
+    );
+    applyDayStreakDelta(isCompleting);
+  };
+
   const activeCompletedDays =
     selectedCareerId === 'master-ai'
       ? completedDays
@@ -648,33 +747,11 @@ export default function App() {
 
     const current = careerCompletedDays[selectedCareerId] || [];
     const isCompleting = !current.includes(day);
-    const updated = isCompleting ? [...current, day] : current.filter((d) => d !== day);
-
     setCareerCompletedDays((prev) => ({
       ...prev,
-      [selectedCareerId]: updated
+      [selectedCareerId]: isCompleting ? [...current, day] : current.filter((d) => d !== day)
     }));
-
-    const todayStr = new Date().toISOString().split('T')[0];
-    if (isCompleting) {
-      const newStreak = streakState.currentStreak + 1;
-      const newLongest = Math.max(streakState.longestStreak, newStreak);
-      setStreakState((prev) => ({
-        ...prev,
-        currentStreak: newStreak,
-        longestStreak: newLongest,
-        lastCompletedDate: todayStr,
-        historyDates: Array.from(new Set([...prev.historyDates, todayStr])),
-        completionTimestamps: appendCompletionTimestamp(prev.completionTimestamps)
-      }));
-      checkAndTriggerMilestone(newStreak);
-    } else {
-      const newStreak = Math.max(0, streakState.currentStreak - 1);
-      setStreakState((prev) => ({
-        ...prev,
-        currentStreak: newStreak
-      }));
-    }
+    applyDayStreakDelta(isCompleting);
   };
 
   const handleOpenCareerView = (
@@ -760,17 +837,7 @@ export default function App() {
       )}
 
       {/* Top Navigation Header + Separate Roadmap Workflow Tabs */}
-      {(() => {
-        const quickTabConcepts =
-          selectedCareerId === 'master-ai'
-            ? ROADMAP_PHASES.flatMap((p) => p.concepts)
-            : generateCareerRoadmapPhases(selectedCareerId).flatMap((p) => p.concepts);
-        const quickTabDoneConcepts = quickTabConcepts.filter((c) =>
-          completedConcepts.includes(c.id)
-        ).length;
-
-        return (
-          <div className="relative z-40">
+      <div className="relative z-40">
             <Header
               activeTab={activeTab}
               setActiveTab={setActiveTab}
@@ -804,9 +871,7 @@ export default function App() {
               selectedCareerId={selectedCareerId}
               onSelectCareerId={setSelectedCareerId}
             />
-          </div>
-        );
-      })()}
+      </div>
 
       {/* Main Container */}
       <main
@@ -816,6 +881,13 @@ export default function App() {
       >
         <DailyQuoteBanner language={language} />
 
+        <Suspense
+          fallback={
+            <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading view…
+            </div>
+          }
+        >
         {activeTab === 'dashboard' && (
           <HomeDashboardView
             language={language}
@@ -958,6 +1030,7 @@ export default function App() {
             reminderConfig={reminderConfig}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Footer */}
@@ -1048,55 +1121,69 @@ export default function App() {
           </div>
       </footer>
 
-      {/* Modals */}
-      <ProjectDetailModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-        language={language}
-      />
+      {/* Modals (loaded lazily only when opened) */}
+      {selectedProject && (
+        <Suspense fallback={null}>
+          <ProjectDetailModal
+            project={selectedProject}
+            onClose={() => setSelectedProject(null)}
+            language={language}
+          />
+        </Suspense>
+      )}
 
-      <ExportModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        pace={pace}
-        completedConcepts={completedConcepts}
-        completedDays={completedDays}
-        language={language}
-        streakState={streakState}
-        reminderConfig={reminderConfig}
-        userEmail={user?.email || null}
-        onRestoreBackup={(restored: RestoredBackupPayload) => {
-          setPace(restored.pace);
-          setLanguage(restored.language);
-          setCompletedConcepts(restored.completedConcepts);
-          setCompletedDays(restored.completedDays);
-          if (restored.streakState) {
-            setStreakState(restored.streakState);
-          }
-          if (restored.reminderConfig) {
-            setReminderConfig((prev) => ({ ...prev, ...restored.reminderConfig }));
-          }
-        }}
-        onOpenCsvCenter={() => {
-          setActiveTab('database-csv');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
+      {isExportModalOpen && (
+        <Suspense fallback={null}>
+          <ExportModal
+            isOpen={isExportModalOpen}
+            onClose={() => setIsExportModalOpen(false)}
+            pace={pace}
+            completedConcepts={completedConcepts}
+            completedDays={completedDays}
+            language={language}
+            streakState={streakState}
+            reminderConfig={reminderConfig}
+            userEmail={user?.email || null}
+            onRestoreBackup={(restored: RestoredBackupPayload) => {
+              setPace(restored.pace);
+              setLanguage(restored.language);
+              setCompletedConcepts(restored.completedConcepts);
+              setCompletedDays(restored.completedDays);
+              if (restored.streakState) {
+                setStreakState(restored.streakState);
+              }
+              if (restored.reminderConfig) {
+                setReminderConfig((prev) => ({ ...prev, ...restored.reminderConfig }));
+              }
+            }}
+            onOpenCsvCenter={() => {
+              setActiveTab('database-csv');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Persistent Always-On 24/7 AI Tutor Drawer (hidden inside full tutor tab) */}
       {activeTab !== 'gemini-copilot' && (
-        <FloatingAiTutor
-          learnerContext={learnerContext}
-          onOpenFullTutor={() => setActiveTab('gemini-copilot')}
-        />
+        <Suspense fallback={null}>
+          <FloatingAiTutor
+            learnerContext={learnerContext}
+            onOpenFullTutor={() => setActiveTab('gemini-copilot')}
+          />
+        </Suspense>
       )}
 
       {/* Streak Milestone Celebration Modal */}
-      <StreakCelebrationModal
-        milestone={activeMilestoneCelebration}
-        onClose={() => setActiveMilestoneCelebration(null)}
-        language={language}
-      />
+      {activeMilestoneCelebration && (
+        <Suspense fallback={null}>
+          <StreakCelebrationModal
+            milestone={activeMilestoneCelebration}
+            onClose={() => setActiveMilestoneCelebration(null)}
+            language={language}
+          />
+        </Suspense>
+      )}
 
       {/* Gentle In-App Study Reminder Toast */}
       {inAppReminderToast && (
@@ -1137,7 +1224,11 @@ export default function App() {
       <OfflineIndicator />
 
       {/* Single Consolidated Focus Audio & Rain Bar on Daily Planner */}
-      {activeTab === 'daily-planner' && <FocusModeMusicBar language={language} />}
+      {activeTab === 'daily-planner' && (
+        <Suspense fallback={null}>
+          <FocusModeMusicBar language={language} />
+        </Suspense>
+      )}
       </div>
     </FocusMusicProvider>
   );

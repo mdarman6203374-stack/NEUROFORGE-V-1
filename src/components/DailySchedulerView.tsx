@@ -20,13 +20,12 @@ import {
 import { SchedulePace, Language, DailyTask, StudyReminderConfig } from '../types';
 import { generateDailySchedule } from '../data/dailyScheduleData';
 import {
-  ALL_40_TECH_CAREERS,
   CAREER_PLAN_OPTIONS,
-  CAREER_TRACK_CATEGORIES,
   generateCareerDailySchedule,
   getCareerPlanMeta,
   getCareerTrackById
 } from '../data/techCareersCatalog';
+import { CareerSelectOptions } from './CareerSelectOptions';
 import { StudyCountdownTimer } from './StudyCountdownTimer';
 import { RetentionLoopCard } from './RetentionLoopCard';
 import { MorningWarmupWidget } from './MorningWarmupWidget';
@@ -362,16 +361,10 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   aria-label="Select Tech Career Daily Schedule"
                   className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-full sm:max-w-xs cursor-pointer"
                 >
-                  <option value="master-ai">★ AI Engineering Master Plan (Full Multi-Month)</option>
-                  {CAREER_TRACK_CATEGORIES.map((cat) => (
-                    <optgroup key={cat} label={cat}>
-                      {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
-                        <option key={career.id} value={career.id}>
-                          #{String(career.rank).padStart(2, '0')} {career.title} ({getCareerPlanMeta(pace).months} Months)
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
+                  <CareerSelectOptions
+                    masterLabel="★ AI Engineering Master Plan (Full Multi-Month)"
+                    careerSuffix={` (${getCareerPlanMeta(pace).months} Months)`}
+                  />
                 </select>
 
                 {!isMasterAi && onOpenCareerRoadmap && (

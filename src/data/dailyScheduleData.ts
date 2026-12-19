@@ -663,7 +663,12 @@ export const CURATED_DAILY_CURRICULUM: Omit<DailyTask, 'dayNumber'>[] = [
   }
 ];
 
+const DAILY_SCHEDULE_CACHE = new Map<SchedulePace, DailyTask[]>();
+
 export function generateDailySchedule(pace: SchedulePace): DailyTask[] {
+  const cached = DAILY_SCHEDULE_CACHE.get(pace);
+  if (cached) return cached;
+
   const baseTasks = CURATED_DAILY_CURRICULUM;
   let targetDays = 600; // default 20-months master plan
   let paceMinutes = 120;
@@ -721,5 +726,6 @@ export function generateDailySchedule(pace: SchedulePace): DailyTask[] {
     });
   }
 
+  DAILY_SCHEDULE_CACHE.set(pace, result);
   return result;
 }

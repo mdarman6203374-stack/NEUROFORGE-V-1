@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Language, SchedulePace } from '../types';
 import { ALL_40_TECH_CAREERS, getCareerTrackById } from '../data/techCareersCatalog';
+import { getPaceLabel } from '../utils/planMeta';
 
 interface ScheduleQuickTabsProps {
   activeTab: string;
@@ -41,20 +42,7 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
   const isMasterAi = !selectedCareerId || selectedCareerId === 'master-ai';
   const activeCareer = isMasterAi ? null : getCareerTrackById(selectedCareerId);
 
-  const paceLabel =
-    pace === '12-months'
-      ? '12-Month Plan'
-      : pace === '14-months'
-      ? '14-Month Plan'
-      : pace === '16-months'
-      ? '16-Month Plan'
-      : pace === '10-months'
-      ? '10-Month Plan'
-      : pace === '6-months'
-      ? '6-Month Plan'
-      : pace === '3-months'
-      ? '3-Month Plan'
-      : '20-Month Plan';
+  const paceLabel = getPaceLabel(pace, 'Plan');
 
   const serialScheduleTabs = [
     {

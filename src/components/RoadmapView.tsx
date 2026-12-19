@@ -27,11 +27,10 @@ import {
 } from 'lucide-react';
 import { ROADMAP_PHASES } from '../data/roadmapData';
 import {
-  ALL_40_TECH_CAREERS,
-  CAREER_TRACK_CATEGORIES,
   generateCareerRoadmapPhases,
   getCareerTrackById
 } from '../data/techCareersCatalog';
+import { CareerSelectOptions } from './CareerSelectOptions';
 import { ProjectDetails, Language, RoadmapPhase, ConceptItem } from '../types';
 import { LearningProgressDashboard } from './LearningProgressDashboard';
 import { ConceptQuickQuizModal } from './ConceptQuickQuizModal';
@@ -360,16 +359,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 aria-label="Select Tech Career Roadmap"
                 className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-full sm:max-w-xs cursor-pointer"
               >
-                <option value="master-ai">★ AI Engineering Master Plan (9 Phases)</option>
-                {CAREER_TRACK_CATEGORIES.map((cat) => (
-                  <optgroup key={cat} label={cat}>
-                    {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
-                      <option key={career.id} value={career.id}>
-                        #{String(career.rank).padStart(2, '0')} {career.title}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                <CareerSelectOptions masterLabel="★ AI Engineering Master Plan (9 Phases)" />
               </select>
 
               {!isMasterAi && onOpenCareerDailySchedule && (

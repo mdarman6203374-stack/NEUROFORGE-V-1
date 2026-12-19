@@ -24,6 +24,7 @@ import {
   getCareerTrackById
 } from '../data/techCareersCatalog';
 import { TIMELINE_TRACK_CONFIGS } from '../data/twentyMonthMasterPlanData';
+import { getMasterPlanMonths, getPaceLabel } from '../utils/planMeta';
 
 interface HomeDashboardViewProps {
   language: Language;
@@ -72,25 +73,11 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
   );
 
   const trackConfig = useMemo(() => {
-    const months =
-      pace === '12-months'
-        ? 12
-        : pace === '14-months'
-        ? 14
-        : pace === '16-months'
-        ? 16
-        : 20;
+    const months = getMasterPlanMonths(pace) ?? 20;
     return TIMELINE_TRACK_CONFIGS.find((t) => t.months === months) || TIMELINE_TRACK_CONFIGS[0];
   }, [pace]);
 
-  const paceLabel =
-    pace === '3-months'
-      ? '3-Month Track'
-      : pace === '6-months'
-      ? '6-Month Track'
-      : pace === '10-months'
-      ? '10-Month Track'
-      : `${trackConfig.months}-Month Track`;
+  const paceLabel = getPaceLabel(pace, 'Track');
 
   const allConcepts = useMemo(() => phases.flatMap((p) => p.concepts), [phases]);
   const doneConceptsCount = useMemo(

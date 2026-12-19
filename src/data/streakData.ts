@@ -1,5 +1,4 @@
 import { StreakMilestone } from '../types';
-import confetti from 'canvas-confetti';
 
 export const STREAK_MILESTONES: StreakMilestone[] = [
   {
@@ -112,35 +111,39 @@ export const playMilestoneFanfare = () => {
   }
 };
 
-// Multi-stage celebration fireworks using canvas-confetti
+// Multi-stage celebration fireworks using dynamically loaded canvas-confetti
 export const fireMilestoneConfetti = () => {
-  // Stage 1: Central explosion
-  confetti({
-    particleCount: 80,
-    spread: 100,
-    origin: { y: 0.6 },
-    colors: ['#F59E0B', '#EF4444', '#10B981', '#6366F1', '#EC4899']
-  });
+  void import('canvas-confetti')
+    .then(({ default: confetti }) => {
+      // Stage 1: Central explosion
+      confetti({
+        particleCount: 80,
+        spread: 100,
+        origin: { y: 0.6 },
+        colors: ['#F59E0B', '#EF4444', '#10B981', '#6366F1', '#EC4899']
+      });
 
-  // Stage 2: Left cannon after 150ms
-  setTimeout(() => {
-    confetti({
-      particleCount: 50,
-      angle: 60,
-      spread: 55,
-      origin: { x: 0, y: 0.7 },
-      colors: ['#F59E0B', '#FBBF24', '#F43F5E']
-    });
-  }, 150);
+      // Stage 2: Left cannon after 150ms
+      setTimeout(() => {
+        confetti({
+          particleCount: 50,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0, y: 0.7 },
+          colors: ['#F59E0B', '#FBBF24', '#F43F5E']
+        });
+      }, 150);
 
-  // Stage 3: Right cannon after 300ms
-  setTimeout(() => {
-    confetti({
-      particleCount: 50,
-      angle: 120,
-      spread: 55,
-      origin: { x: 1, y: 0.7 },
-      colors: ['#6366F1', '#8B5CF6', '#3B82F6']
-    });
-  }, 300);
+      // Stage 3: Right cannon after 300ms
+      setTimeout(() => {
+        confetti({
+          particleCount: 50,
+          angle: 120,
+          spread: 55,
+          origin: { x: 1, y: 0.7 },
+          colors: ['#6366F1', '#8B5CF6', '#3B82F6']
+        });
+      }, 300);
+    })
+    .catch(() => {});
 };

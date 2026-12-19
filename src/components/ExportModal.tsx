@@ -18,6 +18,7 @@ import {
   generateRoadmapPdf,
   generateProgressAndNotesPdf
 } from '../utils/pdfGenerator';
+import { getMasterPlanMonths } from '../utils/planMeta';
 
 export interface RestoredBackupPayload {
   pace: SchedulePace;
@@ -66,16 +67,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   if (!isOpen) return null;
 
-  const masterMonths: MasterPlanMonths | null =
-    pace === '20-months'
-      ? 20
-      : pace === '16-months'
-      ? 16
-      : pace === '14-months'
-      ? 14
-      : pace === '12-months'
-      ? 12
-      : null;
+  const masterMonths: MasterPlanMonths | null = getMasterPlanMonths(pace);
 
   const trackMeta = TIMELINE_TRACK_CONFIGS.find((t) => t.months === masterMonths);
 

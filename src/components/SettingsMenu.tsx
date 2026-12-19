@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Settings,
   Sun,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Language, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
+import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 
 interface SettingsMenuProps {
   themeMode: ThemeMode;
@@ -87,23 +88,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   const [gpsError, setGpsError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
+  useDismissOnOutsideClick(containerRef, isOpen, () => setIsOpen(false));
 
   const handleGpsClick = async () => {
     setGpsError(null);

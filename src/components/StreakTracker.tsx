@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Flame,
   Zap,
@@ -21,6 +21,7 @@ import {
   fireMilestoneConfetti,
   playMilestoneFanfare
 } from '../data/streakData';
+import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 
 interface StreakTrackerProps {
   streakState: StreakState;
@@ -40,20 +41,7 @@ export const StreakTracker: React.FC<StreakTrackerProps> = ({
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // Close popover when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
+  useDismissOnOutsideClick(popoverRef, isOpen, () => setIsOpen(false), false);
 
   const currentStreak = streakState.currentStreak;
   const nextMilestone = getNextMilestone(currentStreak);
