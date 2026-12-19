@@ -19,6 +19,7 @@ import {
   FileSpreadsheet,
   Compass,
   LayoutDashboard,
+  ListOrdered,
 } from 'lucide-react';
 import { Language, StreakMilestone, StreakState, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
@@ -126,6 +127,14 @@ const NAV_ITEMS: NavItemDef[] = [
     hinglishDesc: '40 tech careers — roadmaps, playlists & mock interviews',
     group: 'Career & Data',
     icon: Briefcase,
+  },
+  {
+    id: 'career-roadmaps',
+    label: 'Career Roadmaps & Playlists',
+    desc: 'Serial #01–#40 roadmaps with phase-wise YouTube playlists & search',
+    hinglishDesc: '#01–#40 sabhi careers ke roadmap & YouTube playlists serial wise',
+    group: 'Career & Data',
+    icon: ListOrdered,
   },
   {
     id: 'achievements',

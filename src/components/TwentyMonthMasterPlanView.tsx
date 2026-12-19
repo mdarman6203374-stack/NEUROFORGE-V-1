@@ -338,7 +338,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setTimerBlockRequest({ blockId: 'quiz', nonce: Date.now() })}
+                  onClick={() => setTimerBlockRequest({ blockId: 'recall', nonce: Date.now() })}
                   className="inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-semibold text-[11px] cursor-pointer"
                 >
                   <Play className="w-3 h-3 fill-current" />

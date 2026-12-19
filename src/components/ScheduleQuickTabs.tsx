@@ -8,7 +8,8 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
-  LayoutDashboard
+  LayoutDashboard,
+  ListOrdered
 } from 'lucide-react';
 import { Language, SchedulePace } from '../types';
 import { ALL_40_TECH_CAREERS, getCareerTrackById } from '../data/techCareersCatalog';
@@ -101,6 +102,13 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
         ? `#${String(activeCareer.rank).padStart(2, '0')} Selected`
         : 'All 40 Roles',
       icon: Briefcase
+    },
+    {
+      step: '07',
+      id: 'career-roadmaps',
+      label: 'Career Index',
+      sublabel: 'Roadmaps & YT',
+      icon: ListOrdered
     }
   ];
 

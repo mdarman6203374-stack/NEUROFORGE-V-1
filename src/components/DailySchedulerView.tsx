@@ -2,26 +2,18 @@ import React, { useState, useEffect } from 'react';
 import {
   Calendar,
   CheckCircle2,
-  Circle,
   Clock,
   Sparkles,
   ArrowRight,
   ArrowLeft,
   Flame,
-  HelpCircle,
-  Code2,
-  ExternalLink,
-  BookOpen,
   Bell,
   BellRing,
   BellOff,
   Check,
-  Play,
-  Timer,
   Minimize2,
   RefreshCw,
   BarChart3,
-  Terminal,
   Trash2,
   X,
   Loader2,
@@ -38,19 +30,12 @@ import {
   generateCareerDailySchedule,
   getCareerTrackById
 } from '../data/techCareersCatalog';
-import {
-  PomodoroTimer,
-  PomodoroStartRequest,
-  PomodoroLiveStatus,
-  FocusTaskTarget
-} from './PomodoroTimer';
-import { StudyCountdownTimer, RoutineBlockId } from './StudyCountdownTimer';
-import { FocusModePomodoroTimer } from './FocusModePomodoroTimer';
-import { AmbientNoisePlayer } from './AmbientNoisePlayer';
-import { FocusMusicPlayer } from './FocusMusicPlayer';
+import { StudyCountdownTimer } from './StudyCountdownTimer';
+import { RetentionLoopCard } from './RetentionLoopCard';
 import { MorningWarmupWidget } from './MorningWarmupWidget';
-import { PyodideSandbox } from './PyodideSandbox';
 import { WeeklyDigestModal } from './WeeklyDigestModal';
+import { useSessionTimer } from '../utils/useSessionTimer';
+import { scheduleRetentionItem } from '../utils/dailyRetentionQueue';
 import {
   RebalancePlanState,
   loadRebalancePlan,
@@ -161,14 +146,10 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   );
   const prevCareerIdRef = React.useRef<string>(selectedCareerId || 'master-ai');
   const [currentDay, setCurrentDay] = useState<number>(initialDay || 1);
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
   const [notifPermission, setNotifPermission] = useState<BrowserNotificationPermission>(() =>
     getNotificationPermission()
   );
   const [testNoticeStatus, setTestNoticeStatus] = useState<string | null>(null);
-  const [pomodoroStartRequest, setPomodoroStartRequest] = useState<PomodoroStartRequest | null>(null);
-  const [pomodoroLiveStatus, setPomodoroLiveStatus] = useState<PomodoroLiveStatus | null>(null);
-  const [showPyodideInline, setShowPyodideInline] = useState<boolean>(false);
   const [isWeeklyDigestOpen, setIsWeeklyDigestOpen] = useState<boolean>(false);
   const [showRebalancePanel, setShowRebalancePanel] = useState<boolean>(false);
   const [missedDaysInput, setMissedDaysInput] = useState<number>(3);
@@ -176,10 +157,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     loadRebalancePlan()
   );
   const [studyLogTick, setStudyLogTick] = useState<number>(0);
-  const [timerBlockRequest, setTimerBlockRequest] = useState<{
-    blockId: RoutineBlockId;
-    nonce: number;
-  } | null>(null);
   const [focusAiTipMap, setFocusAiTipMap] = useState<
     Record<
       string,
@@ -243,58 +220,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     [pace, streakCompletionTimestamps, completedDays.length, currentDay, studyLogTick]
   );
 
-  const handleStart25MinBlock = (target: FocusTaskTarget) => {
-    setPomodoroStartRequest({
-      target,
-      preset: 'pomodoro-25',
-      action: 'start',
-      nonce: Date.now()
-    });
-  };
-
-  const handleToggleHeaderPomodoro = () => {
-    setPomodoroStartRequest({
-      action: 'toggle',
-      nonce: Date.now()
-    });
-  };
-
-  const handleResetHeaderPomodoro = () => {
-    setPomodoroStartRequest({
-      action: 'reset',
-      nonce: Date.now()
-    });
-  };
-
-  const handleSetCustomPomodoroMinutes = (minutes: number) => {
-    setPomodoroStartRequest({
-      action: 'set-custom',
-      preset: 'custom',
-      customMinutes: minutes,
-      nonce: Date.now()
-    });
-  };
-
-  const handleTogglePomodoroSound = () => {
-    setPomodoroStartRequest({
-      action: 'toggle-sound',
-      nonce: Date.now()
-    });
-  };
-
-  const handleTestPomodoroChime = () => {
-    setPomodoroStartRequest({
-      action: 'test-chime',
-      nonce: Date.now()
-    });
-  };
-
-  const formatCountdown = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
-
   const appliedExternalDayNonceRef = React.useRef<number | null>(null);
 
   useEffect(() => {
@@ -319,20 +244,27 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
       prevCareerIdRef.current = careerKey;
       const clampedDay = Math.min(Math.max(1, externalDayTarget.dayNumber), newSchedule.length || 1);
       setCurrentDay(clampedDay);
-      setShowAnswer(false);
       return;
     }
 
     if (prevCareerIdRef.current !== careerKey) {
       prevCareerIdRef.current = careerKey;
       setCurrentDay(1);
-      setShowAnswer(false);
     } else if (currentDay > newSchedule.length) {
       setCurrentDay(1);
     }
   }, [pace, selectedCareerId, externalDayTarget]);
 
   const activeTask = schedule.find((t) => t.dayNumber === currentDay) || schedule[0];
+  const nextTask = schedule.find((t) => t.dayNumber === activeTask.dayNumber + 1) || null;
+
+  // Single source-of-truth session timer shared by Focus AI bar, countdown card, and 5-step retention loop
+  const sessionTimer = useSessionTimer({
+    dailyTargetMins,
+    dayNumber: activeTask.dayNumber,
+    taskTitle: language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title,
+    onSessionLogged: () => setStudyLogTick((t) => t + 1)
+  });
 
   useEffect(() => {
     if (!onActiveDayChange || !activeTask) return;
@@ -412,14 +344,15 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
         }
       }
     } catch {}
-    const activePomodoroMins =
-      pomodoroLiveStatus && !pomodoroLiveStatus.isBreak
-        ? Math.floor(
-            Math.max(0, pomodoroLiveStatus.totalSeconds - pomodoroLiveStatus.remainingSeconds) / 60
-          )
+    const activeTimerMins =
+      sessionTimer.activeBlock.countsTowardStudy
+        ? Math.floor(sessionTimer.elapsedSeconds / 60)
         : 0;
     const activeFocusMins = Math.round(focusElapsedSeconds / 60);
-    return Math.max(loggedMinsToday + activePomodoroMins, activeFocusMins);
+    return Math.max(
+      Math.max(loggedMinsToday, sessionTimer.todayLoggedMins) + activeTimerMins,
+      activeFocusMins
+    );
   };
 
   const handleFetchFocusInsights = async (forceOpen = true) => {
@@ -471,6 +404,15 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   const handleToggleCurrentDay = () => {
     toggleDay(currentDay);
     if (!isDayCompleted) {
+      scheduleRetentionItem({
+        careerId: selectedCareerId || 'master-ai',
+        dayNumber: activeTask.dayNumber,
+        phaseNumber: activeTask.phaseNumber,
+        topicTitle: language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title,
+        question: activeTask.quickCheckQuestion,
+        answer: activeTask.quickCheckAnswer,
+        rating: 'got-it'
+      });
       confetti({
         particleCount: 50,
         spread: 70,
@@ -482,14 +424,12 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   const handlePrevDay = () => {
     if (currentDay > 1) {
       setCurrentDay(currentDay - 1);
-      setShowAnswer(false);
     }
   };
 
   const handleNextDay = () => {
     if (currentDay < schedule.length) {
       setCurrentDay(currentDay + 1);
-      setShowAnswer(false);
     }
   };
 
@@ -570,13 +510,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     Math.round((completedCount / (schedule.length || 1)) * 100)
   );
 
-  // Dynamic time-box split calculation for selected pace duration
-  const totalMins = activeTask.durationMins || 120;
-  const conceptMins = Math.round(totalMins * 0.42);
-  const breakMins = totalMins >= 160 ? 15 : 10;
-  const codingMins = Math.round(totalMins * 0.42);
-  const quizMins = Math.max(10, totalMins - conceptMins - breakMins - codingMins);
-  const totalHoursFormatted = (totalMins / 60).toFixed(1).replace(/\.0$/, '');
+  const totalMins = sessionTimer.dailyTargetMins;
 
   return (
     <div className="daily-scheduler-view space-y-6 sm:space-y-8">
@@ -608,14 +542,13 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <FocusModePomodoroTimer
-              status={pomodoroLiveStatus}
-              onToggleRun={handleToggleHeaderPomodoro}
-              onReset={handleResetHeaderPomodoro}
-              onSetCustomMinutes={handleSetCustomPomodoroMinutes}
-              onToggleSound={handleTogglePomodoroSound}
-              onTestChime={handleTestPomodoroChime}
+            <StudyCountdownTimer
+              variant="compact"
+              controller={sessionTimer}
               language={language}
+              dayNumber={activeTask.dayNumber}
+              taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
+              dailyTargetMins={totalMins}
             />
             <button
               type="button"
@@ -992,10 +925,9 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
         </div>
       )}
 
-      {/* Main Grid: Left is Morning Warmup + Day Card, Right is Focus Pomodoro Timer, Notification Scheduler & Day Quick Strip */}
+      {/* Main Grid: Centered focused workspace in Focus Mode, or 8/4 split in normal mode */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Detailed Active Day Plan */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className={isFocusMode ? 'lg:col-span-12 max-w-4xl mx-auto w-full space-y-6' : 'lg:col-span-8 space-y-6'}>
           {/* Focus AI Encouraging Concept Tip (Shown inside Focus AI Workspace) */}
           {isFocusMode && (
             <section
@@ -1215,15 +1147,16 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             />
           )}
 
-          {/* Focus Timer Synced to Routine Block Presets with Completion Chime & Budget Logging */}
-          <StudyCountdownTimer
-            language={language}
-            dayNumber={activeTask.dayNumber}
-            taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
-            dailyTargetMins={dailyTargetMins}
-            externalPresetRequest={timerBlockRequest}
-            onSessionLogged={() => setStudyLogTick((t) => t + 1)}
-          />
+          {/* Single Source-of-Truth Session Timer (hidden here in Focus Mode because the Focus AI top bar hosts it) */}
+          {!isFocusMode && (
+            <StudyCountdownTimer
+              language={language}
+              dayNumber={activeTask.dayNumber}
+              taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
+              dailyTargetMins={totalMins}
+              controller={sessionTimer}
+            />
+          )}
 
           {/* Day Navigation Toolbar */}
           <div className="flex items-center justify-between gap-4 p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -1255,313 +1188,23 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             </button>
           </div>
 
-          {/* Primary Daily Task Card */}
-          <div className="p-6 sm:p-7 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-            {/* Task Header */}
-            <div className="space-y-2 border-b border-slate-100 dark:border-slate-800 pb-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                    PHASE 0{activeTask.phaseNumber}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-                  <span className="px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                    Focus: {activeTask.focusArea}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-                  <span className="text-slate-500 dark:text-slate-400 font-mono">
-                    ~{totalHoursFormatted} Hours ({totalMins}m)
-                  </span>
-                </div>
-
-                {/* Action Buttons: Start 25m Study Block + Mark Day Complete */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleStart25MinBlock('concept')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
-                      pomodoroLiveStatus?.isRunning
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700'
-                        : 'bg-slate-900 hover:bg-slate-800 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-white dark:text-indigo-300 border-slate-800 dark:border-indigo-500/40'
-                    }`}
-                  >
-                    {pomodoroLiveStatus?.isRunning ? (
-                      <>
-                        <Timer className="w-3.5 h-3.5 animate-pulse text-indigo-600 dark:text-indigo-400" />
-                        <span className="font-mono">
-                          Focusing {formatCountdown(pomodoroLiveStatus.remainingSeconds)}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Start 25m Study Block</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    onClick={handleToggleCurrentDay}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      isDayCompleted
-                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                        : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-                    }`}
-                  >
-                    {isDayCompleted ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <span>Completed!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Circle className="w-4 h-4" />
-                        <span>Mark Day Complete</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                {language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
-              </h2>
-            </div>
-
-            {/* Dynamic Structured Time-Box Breakdown with Quick 25m Pomodoro Launchers */}
-            <div className="p-4 bg-indigo-50/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-200/80 dark:border-indigo-900/50 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 font-bold text-indigo-900 dark:text-indigo-200">
-                  <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>
-                    {language === 'hinglish'
-                      ? `${totalHoursFormatted}-Hour Daily Time-Box (${totalMins} Minutes Breakdown)`
-                      : `${totalHoursFormatted}-Hour Daily Time-Box Schedule (${totalMins} Mins)`}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
-                  {totalHoursFormatted}h Total
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 flex flex-col justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                      <span>BLOCK 01</span>
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400">{conceptMins}m</span>
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-white text-xs">01. Concept & Video</div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                      Lecture concepts & active notes
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTimerBlockRequest({ blockId: 'concept', nonce: Date.now() })}
-                    className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-md transition-colors cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>Run Block</span>
-                  </button>
-                </div>
-
-                <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 flex flex-col justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                      <span>REST</span>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">{breakMins}m</span>
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-white text-xs">Active Rest Break</div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                      Hydration, relax eyes & stretch
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTimerBlockRequest({ blockId: 'rest', nonce: Date.now() })}
-                    className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-md transition-colors cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>Run Rest</span>
-                  </button>
-                </div>
-
-                <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 flex flex-col justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                      <span>BLOCK 02</span>
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400">{codingMins}m</span>
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-white text-xs">02. Code Challenge</div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                      Hands-on script in VS Code / Notebook
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTimerBlockRequest({ blockId: 'coding', nonce: Date.now() })}
-                    className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-md transition-colors cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>Run Block</span>
-                  </button>
-                </div>
-
-                <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/50 flex flex-col justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                      <span>BLOCK 03</span>
-                      <span className="font-bold text-purple-600 dark:text-purple-400">{quizMins}m</span>
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-white text-xs">03. Retention Quiz</div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                      Quick-check recall & summary point
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTimerBlockRequest({ blockId: 'quiz', nonce: Date.now() })}
-                    className="w-full flex items-center justify-center gap-1 py-1 px-2 text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 rounded-md transition-colors cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>Run Block</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Block 1: Goal & Concept Breakdown */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-indigo-500" />
-                <span>01. Learning Goal & Concept Breakdown</span>
-              </h3>
-              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                {activeTask.learningGoal}
-              </p>
-              {language === 'hinglish' && (
-                <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-xs text-indigo-900 dark:text-indigo-200 leading-relaxed">
-                  <span className="font-bold">Hinglish Guide: </span>
-                  {activeTask.hinglishGoal}
-                </div>
-              )}
-            </div>
-
-            {/* Block 2: Curated YouTube Video / Playlist (Hidden in Focus AI to minimize external distractions) */}
-            {!isFocusMode && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-red-500" />
-                  <span>
-                    {isMasterAi
-                      ? '02. Recommended Hindi Video / Playlist for Today'
-                      : '02. Recommended YouTube Video / Playlist for Today'}
-                  </span>
-                </h3>
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="text-xs font-bold text-red-600 dark:text-red-400">
-                      {activeTask.recommendedHindiPlaylist}
-                    </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-300">
-                      Watch today’s corresponding lecture and implement live notes in your code editor.
-                    </div>
-                  </div>
-
-                  <a
-                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                      activeTask.playlistSearchQuery
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <span>Open Video on YouTube</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* Block 3: Hands-on Code Challenge */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <Code2 className="w-4 h-4 text-emerald-500" />
-                  <span>03. Hands-on Code Challenge of the Day</span>
-                </h3>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowPyodideInline((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
-                      showPyodideInline
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                    }`}
-                  >
-                    <Terminal className="w-3 h-3" />
-                    <span>
-                      {showPyodideInline
-                        ? 'Hide In-Browser Python Sandbox'
-                        : 'Run in Browser Python Sandbox'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 bg-slate-900 text-slate-200 rounded-xl border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
-                  <span>TASK INSTRUCTION:</span>
-                  <span>Pyodide Python 3.11 / VS Code</span>
-                </div>
-                <p className="text-xs font-mono leading-relaxed text-emerald-300">
-                  {activeTask.handsOnTask}
-                </p>
-              </div>
-
-              {showPyodideInline && (
-                <PyodideSandbox
-                  compact
-                  language={language}
-                  suggestedPhase={activeTask.phaseNumber}
-                  customPrompt={activeTask.handsOnTask}
-                />
-              )}
-            </div>
-
-            {/* Block 4: Quick-Check Retention Quiz */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-purple-500" />
-                <span>04. Quick-Check Retention Question</span>
-              </h3>
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-                <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
-                  Q: {activeTask.quickCheckQuestion}
-                </p>
-
-                {showAnswer ? (
-                  <div className="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-1">
-                    <div className="font-bold text-emerald-600 dark:text-emerald-400">Answer:</div>
-                    <p className="leading-relaxed">{activeTask.quickCheckAnswer}</p>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setShowAnswer(true)}
-                    className="px-3 py-1.5 text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 rounded-lg border border-purple-200 dark:border-purple-800 transition-colors cursor-pointer"
-                  >
-                    Click to Reveal Answer & Verify
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          {/* Primary Daily Task Card — Unified 5-Step Retention Loop */}
+          <RetentionLoopCard
+            activeTask={activeTask}
+            nextTask={nextTask}
+            careerId={selectedCareerId || 'master-ai'}
+            isMasterAi={isMasterAi}
+            language={language}
+            isFocusMode={isFocusMode}
+            timer={sessionTimer}
+            isDayCompleted={isDayCompleted}
+            onToggleDayComplete={handleToggleCurrentDay}
+            onJumpToDay={(dayNumber) => setCurrentDay(dayNumber)}
+          />
         </div>
 
-        {/* Right Column: Browser Study Reminders + Pomodoro Timer + Quick Jump Matrix */}
+        {/* Right Column: Reminders & Day Jump Matrix (Hidden in Focus Mode for distraction-free study) */}
+        {!isFocusMode && (
         <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-8">
           {/* Browser Notification Reminder Scheduler (Hidden in Focus Mode) */}
           {!isFocusMode && (
@@ -1887,60 +1530,40 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             </div>
           )}
 
-          {/* Integrated Pomodoro Focus Timer */}
-          <PomodoroTimer
-            currentTask={activeTask}
-            language={language}
-            startRequest={pomodoroStartRequest}
-            onStatusChange={setPomodoroLiveStatus}
-          />
-
-          {/* Calming Lo-Fi Focus Music Player (HTML5 Audio API) */}
-          <FocusMusicPlayer language={language} />
-
-          {/* Focus Mode Ambient Soundscapes (Rain, Cafe, White Noise) */}
-          {isFocusMode && (
-            <AmbientNoisePlayer language={language} isFocusMode={isFocusMode} />
-          )}
-
-          {/* Quick Day Navigator Matrix (Hidden in Focus Mode) */}
-          {!isFocusMode && (
-            <div className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Jump to Day
-                </span>
-                <span className="text-slate-400 font-mono">Total {schedule.length}</span>
-              </div>
-
-              <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-60 overflow-y-auto p-1">
-                {schedule.map((task) => {
-                  const isCurrent = task.dayNumber === currentDay;
-                  const isCompleted = completedDays.includes(task.dayNumber);
-
-                  return (
-                    <button
-                      key={task.dayNumber}
-                      onClick={() => {
-                        setCurrentDay(task.dayNumber);
-                        setShowAnswer(false);
-                      }}
-                      className={`py-1.5 text-xs font-mono font-medium rounded transition-all cursor-pointer ${
-                        isCurrent
-                          ? 'bg-indigo-600 text-white font-bold ring-2 ring-indigo-400'
-                          : isCompleted
-                          ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {task.dayNumber}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Quick Day Navigator Matrix */}
+          <div className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Jump to Day
+              </span>
+              <span className="text-slate-400 font-mono">Total {schedule.length}</span>
             </div>
-          )}
+
+            <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-60 overflow-y-auto p-1">
+              {schedule.map((task) => {
+                const isCurrent = task.dayNumber === currentDay;
+                const isCompleted = completedDays.includes(task.dayNumber);
+
+                return (
+                  <button
+                    key={task.dayNumber}
+                    onClick={() => setCurrentDay(task.dayNumber)}
+                    className={`py-1.5 text-xs font-mono font-medium rounded transition-all cursor-pointer ${
+                      isCurrent
+                        ? 'bg-indigo-600 text-white font-bold ring-2 ring-indigo-400'
+                        : isCompleted
+                        ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {task.dayNumber}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
+        )}
       </div>
 
       {/* Weekly AI Progress & Weak-Spot Digest Modal */}

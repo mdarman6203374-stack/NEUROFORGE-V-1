@@ -7,6 +7,7 @@ import { TwentyMonthMasterPlanView } from './components/TwentyMonthMasterPlanVie
 import { HindiChannelsView } from './components/HindiChannelsView';
 import { FutureProjectsLab } from './components/FutureProjectsLab';
 import { CareersView } from './components/CareersView';
+import { CareerRoadmapsDirectoryView } from './components/CareerRoadmapsDirectoryView';
 import { FutureOutlookView } from './components/FutureOutlookView';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ExportModal, RestoredBackupPayload } from './components/ExportModal';
@@ -829,7 +830,11 @@ export default function App() {
       {/* Main Container */}
       <main
         className={`relative z-10 flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 ${
-          focusSessionActive ? 'max-w-6xl py-5 sm:py-7 pb-28' : 'max-w-7xl py-8'
+          focusSessionActive
+            ? 'max-w-6xl py-5 sm:py-7 pb-24'
+            : activeTab === 'daily-planner'
+            ? 'max-w-7xl py-8 pb-24'
+            : 'max-w-7xl py-8'
         }`}
       >
         {!focusSessionActive && <DailyQuoteBanner language={language} />}
@@ -952,6 +957,15 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'career-roadmaps' && (
+          <CareerRoadmapsDirectoryView
+            language={language}
+            selectedCareerId={selectedCareerId}
+            completedConcepts={completedConcepts}
+            onOpenCareerView={handleOpenCareerView}
+          />
+        )}
+
         {activeTab === 'future-outlook' && (
           <FutureOutlookView language={language} />
         )}
@@ -1034,6 +1048,12 @@ export default function App() {
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 40 Tech Careers
+              </button>
+              <button
+                onClick={() => setActiveTab('career-roadmaps')}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold transition-colors cursor-pointer"
+              >
+                Career Roadmaps & YT Index
               </button>
               <button
                 onClick={() => setActiveTab('dataset-lab')}
@@ -1144,8 +1164,8 @@ export default function App() {
       {/* Offline Status Indicator (PWA) */}
       <OfflineIndicator />
 
-      {/* Persistent Bottom Focus Mode Music Control Bar */}
-      {focusSessionActive && <FocusModeMusicBar language={language} />}
+      {/* Single Consolidated Focus Audio & Rain Bar on Daily Planner */}
+      {activeTab === 'daily-planner' && <FocusModeMusicBar language={language} />}
       </div>
     </FocusMusicProvider>
   );
