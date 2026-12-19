@@ -241,7 +241,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
       if (!backupObj) {
         backupObj = {
-          app: 'TensorPlay AI Interactive Playground',
+          app: 'TensorPlay AI — Roadmap & Daily Planner',
           schemaVersion: 2,
           createdAt: new Date().toISOString(),
           storageBackend: 'local-snapshot',

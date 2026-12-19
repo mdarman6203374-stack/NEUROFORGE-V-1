@@ -50,7 +50,7 @@ export const PWAInstallButton: React.FC = () => {
                   Install TensorPlay AI (Offline PWA)
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Study your Python &amp; AI Book, Flashcards, Roadmap, and Daily Planner offline anywhere.
+                  Study your AI Engineering Roadmap, Daily Planner, and Curated Playlists offline anywhere.
                 </p>
               </div>
               <button
@@ -88,7 +88,7 @@ export const PWAInstallButton: React.FC = () => {
                   <li>
                     Click the <strong>Install</strong> icon in your browser address bar or menu.
                   </li>
-                  <li>Use Python &amp; AI Book, Flashcards, and Daily Planner anytime offline.</li>
+                  <li>Use your Roadmap, Daily Planner, and study progress tracker anytime offline.</li>
                 </ol>
               )}
             </div>

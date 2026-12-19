@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
+import { HomeDashboardView } from './components/HomeDashboardView';
 import { RoadmapView } from './components/RoadmapView';
 import { DailySchedulerView } from './components/DailySchedulerView';
 import { TwentyMonthMasterPlanView } from './components/TwentyMonthMasterPlanView';
@@ -71,7 +72,7 @@ const DEFAULT_REMINDER_CONFIG: StudyReminderConfig = {
 export default function App() {
   const { user, loading: isAuthLoading, dbMode, signInWithGoogle, saveProgress, loadProgress, subscribeProgress } = useAuth();
   const [showLoadingScreen, setShowLoadingScreen] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<string>('twenty-month-plan');
+  const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [language, setLanguage] = useState<Language>('hinglish');
   const [pace, setPace] = useState<SchedulePace>(() => {
     try {
@@ -833,6 +834,25 @@ export default function App() {
       >
         {!focusSessionActive && <DailyQuoteBanner language={language} />}
 
+        {activeTab === 'dashboard' && (
+          <HomeDashboardView
+            language={language}
+            pace={pace}
+            selectedCareerId={selectedCareerId}
+            completedConcepts={completedConcepts}
+            completedDays={activeCompletedDays}
+            streakState={streakState}
+            isTodayCompleted={isTodayCompleted}
+            onToggleTodayGoal={handleToggleTodayGoal}
+            onToggleDay={toggleActiveDay}
+            onOpenPlannerDay={(dayNumber) => {
+              setSelectedPlannerDay(dayNumber);
+              setActiveTab('daily-planner');
+            }}
+            onNavigateTab={setActiveTab}
+          />
+        )}
+
         {activeTab === 'roadmap' && (
           <RoadmapView
             completedConcepts={completedConcepts}
@@ -957,33 +977,39 @@ export default function App() {
                 TensorPlay AI
               </span>
               <span aria-hidden="true">·</span>
-              <span>Interactive AI Engineering Playground & Copilot</span>
+              <span>AI Engineering Roadmap & Daily Planner</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 sm:gap-6">
               <button
+                onClick={() => setActiveTab('dashboard')}
+                className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              >
+                01 Dashboard
+              </button>
+              <button
                 onClick={() => setActiveTab('twenty-month-plan')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
-                01 Master Plan
+                02 Master Plan
               </button>
               <button
                 onClick={() => setActiveTab('roadmap')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
-                02 Roadmap
+                03 Roadmap
               </button>
               <button
                 onClick={() => setActiveTab('daily-planner')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
-                03 Daily Planner
+                04 Daily Planner
               </button>
               <button
                 onClick={() => setActiveTab('hindi-playlists')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
-                04 YouTube Playlists
+                05 YouTube Playlists
               </button>
               <button
                 onClick={() => setActiveTab('achievements')}
@@ -1001,13 +1027,13 @@ export default function App() {
                 onClick={() => setActiveTab('future-projects')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
-                Visionary Projects
+                Future Projects
               </button>
               <button
                 onClick={() => setActiveTab('careers')}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
               >
-                Career Guide
+                40 Tech Careers
               </button>
               <button
                 onClick={() => setActiveTab('dataset-lab')}

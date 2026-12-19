@@ -7,7 +7,8 @@ import {
   Youtube,
   ChevronRight,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  LayoutDashboard
 } from 'lucide-react';
 import { Language, SchedulePace } from '../types';
 import { ALL_40_TECH_CAREERS, getCareerTrackById } from '../data/techCareersCatalog';
@@ -51,21 +52,17 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
   const serialScheduleTabs = [
     {
       step: '01',
+      id: 'dashboard',
+      label: 'Dashboard',
+      sublabel: language === 'hinglish' ? 'Overview' : 'Home',
+      icon: LayoutDashboard
+    },
+    {
+      step: '02',
       id: 'twenty-month-plan',
       label: 'Master Plan',
       sublabel: language === 'hinglish' ? 'Schedule' : 'Timeline',
       icon: CalendarRange
-    },
-    {
-      step: '02',
-      id: 'careers',
-      label: '40 Tech Careers',
-      sublabel: activeCareer
-        ? `#${String(activeCareer.rank).padStart(2, '0')} Selected`
-        : language === 'hinglish'
-        ? 'All 40 Roles'
-        : 'All 40 Roles',
-      icon: Briefcase
     },
     {
       step: '03',
@@ -95,6 +92,15 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
           : 'Playlists'
         : 'Career Picks',
       icon: Youtube
+    },
+    {
+      step: '06',
+      id: 'careers',
+      label: '40 Tech Careers',
+      sublabel: activeCareer
+        ? `#${String(activeCareer.rank).padStart(2, '0')} Selected`
+        : 'All 40 Roles',
+      icon: Briefcase
     }
   ];
 

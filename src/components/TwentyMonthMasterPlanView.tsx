@@ -264,7 +264,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                     01. Concept & Lecture
                   </div>
                   <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
-                    Watch curated lecture modules and capture crisp derivation notes.
+                    Watch curated lecture modules and capture crisp concept takeaways.
                   </p>
                 </div>
                 <button
@@ -310,7 +310,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                     02. Hands-on Coding
                   </div>
                   <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px]">
-                    Implement daily math, autograd, tensor, or agent deliverable in code.
+                    Implement daily math, autograd, tensor, or agent exercise in code.
                   </p>
                 </div>
                 <button

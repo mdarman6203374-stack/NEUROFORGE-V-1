@@ -178,12 +178,12 @@ export const LoadingPage: React.FC<LoadingPageProps> = ({
         </h1>
         <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 font-medium">
           {language === 'hinglish'
-            ? 'Interactive AI Playground & 24/7 Study Copilot'
-            : 'Interactive AI Engineering Playground & Copilot'}
+            ? 'AI Engineering Roadmap & Daily Study Planner'
+            : 'AI Engineering Roadmap & Daily Planner'}
         </p>
 
         {/* Hairline Progress Module */}
-        <div className="mt-9 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div className="mt-9 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
           <div className="flex items-center justify-between gap-3 text-xs mb-3">
             <span className="text-slate-700 dark:text-slate-300 font-medium text-left truncate">
               {activeStage.label}

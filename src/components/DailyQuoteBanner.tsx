@@ -97,11 +97,11 @@ export const DailyQuoteBanner: React.FC<DailyQuoteBannerProps> = ({ language }) 
   return (
     <aside
       aria-label="Daily AI & Technology Inspirational Quote"
-      className="mb-6 p-4 sm:p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs transition-colors"
+      className="mb-6 p-4 sm:p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors"
     >
       {isLoading || !quote ? (
-        <div className="flex items-center gap-3 animate-pulse">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0" />
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
           <div className="flex-1 space-y-2">
             <div className="h-3 w-40 rounded bg-slate-100 dark:bg-slate-800" />
             <div className="h-4 w-3/4 rounded bg-slate-100 dark:bg-slate-800" />
@@ -110,13 +110,13 @@ export const DailyQuoteBanner: React.FC<DailyQuoteBannerProps> = ({ language }) 
       ) : (
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 mt-0.5">
               <Quote className="w-4 h-4" />
             </div>
 
             <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                <span className="font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-medium text-indigo-600 dark:text-indigo-400">
                   Daily AI & Tech Quote
                 </span>
                 <span aria-hidden="true">·</span>
@@ -130,14 +130,14 @@ export const DailyQuoteBanner: React.FC<DailyQuoteBannerProps> = ({ language }) 
               </blockquote>
 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
                   — {quote.author}
                 </span>
-                <span className="text-slate-400 dark:text-slate-500">({quote.role})</span>
+                <span className="text-slate-500 dark:text-slate-400">({quote.role})</span>
               </div>
 
               {language === 'hinglish' && quote.hinglishTakeaway && (
-                <p className="text-[11px] text-indigo-700 dark:text-indigo-300/90 pt-0.5 leading-relaxed">
+                <p className="text-xs text-indigo-700 dark:text-indigo-300 pt-0.5 leading-relaxed">
                   <span className="font-semibold">Aaj ki Seekh: </span>
                   {quote.hinglishTakeaway}
                 </p>
@@ -151,7 +151,7 @@ export const DailyQuoteBanner: React.FC<DailyQuoteBannerProps> = ({ language }) 
               type="button"
               onClick={() => fetchQuote(true, quote.id)}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               title="Fetch another AI/Tech quote"
             >
               <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -161,7 +161,7 @@ export const DailyQuoteBanner: React.FC<DailyQuoteBannerProps> = ({ language }) 
             <button
               type="button"
               onClick={handleCopy}
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
               title="Copy quote"
               aria-label="Copy quote"
             >

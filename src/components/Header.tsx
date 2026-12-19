@@ -18,6 +18,7 @@ import {
   Database,
   FileSpreadsheet,
   Compass,
+  LayoutDashboard,
 } from 'lucide-react';
 import { Language, StreakMilestone, StreakState, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
@@ -57,11 +58,19 @@ interface NavItemDef {
   label: string;
   desc: string;
   hinglishDesc: string;
-  group: 'Study Plan' | 'Interactive Labs' | 'Projects & Career' | 'Books & Guides';
+  group: 'Study Plan' | 'Interactive Labs' | 'Career & Data';
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const NAV_ITEMS: NavItemDef[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    desc: 'Daily progress summary, next study session & roadmap status',
+    hinglishDesc: 'Aaj ka study focus, daily progress aur roadmap overview',
+    group: 'Study Plan',
+    icon: LayoutDashboard,
+  },
   {
     id: 'roadmap',
     label: 'Roadmap',
@@ -73,8 +82,8 @@ const NAV_ITEMS: NavItemDef[] = [
   {
     id: 'daily-planner',
     label: 'Daily Planner',
-    desc: 'Daily study routine & Focus Mode',
-    hinglishDesc: 'Rozana ka study target, notes & Pomodoro',
+    desc: 'Daily study routine, Pomodoro & Focus Mode',
+    hinglishDesc: 'Rozana ka study target, Pomodoro & Focus Mode',
     group: 'Study Plan',
     icon: CalendarCheck2,
   },
@@ -107,39 +116,39 @@ const NAV_ITEMS: NavItemDef[] = [
     label: 'Future Projects',
     desc: 'Production & visionary capstone specifications',
     hinglishDesc: 'Resume & visionary AI capstone specs',
-    group: 'Projects & Career',
+    group: 'Career & Data',
     icon: Rocket,
+  },
+  {
+    id: 'careers',
+    label: '40 Tech Careers',
+    desc: 'Role roadmaps, skill radar, portfolio dossier & mock interviews',
+    hinglishDesc: '40 tech careers — roadmaps, playlists & mock interviews',
+    group: 'Career & Data',
+    icon: Briefcase,
   },
   {
     id: 'achievements',
     label: 'Achievements',
     desc: 'Badges, streak milestones & study activity',
     hinglishDesc: 'Badges, milestones & streak records',
-    group: 'Projects & Career',
+    group: 'Career & Data',
     icon: Trophy,
-  },
-  {
-    id: 'careers',
-    label: '40 Tech Careers',
-    desc: 'All 40 tech careers, skill radar, portfolio dossier & mock interviews',
-    hinglishDesc: 'All 40 tech careers — roadmaps, YouTube playlists & mock interviews',
-    group: 'Projects & Career',
-    icon: Briefcase,
   },
   {
     id: 'future-outlook',
     label: 'Future AI 2027+',
     desc: 'Reasoning models, test-time compute & edge AI',
     hinglishDesc: '2027+ reasoning, test-time & edge trends',
-    group: 'Projects & Career',
+    group: 'Career & Data',
     icon: Cpu,
   },
   {
     id: 'database-csv',
     label: 'Database CSV Center',
-    desc: 'Export all Firestore, user activity & curriculum tables as normalized 1NF CSVs',
-    hinglishDesc: 'Firestore, activity logs & curriculum ki separate CSV table files download karein',
-    group: 'Books & Guides',
+    desc: 'Export Firestore, activity & curriculum tables as normalized CSVs',
+    hinglishDesc: 'Firestore, activity logs & curriculum ki CSV files download karein',
+    group: 'Career & Data',
     icon: FileSpreadsheet,
   },
 ];
@@ -147,8 +156,7 @@ const NAV_ITEMS: NavItemDef[] = [
 const NAV_GROUPS: Array<NavItemDef['group']> = [
   'Study Plan',
   'Interactive Labs',
-  'Projects & Career',
-  'Books & Guides',
+  'Career & Data',
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -241,7 +249,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={isMenuOpen}
             aria-controls="main-nav-drawer"
             aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            title="Open all sections (40 Tech Careers, Roadmap, Daily Planner, Labs & Books)"
+            title="Open all sections (Dashboard, Roadmap, Daily Planner, Labs & Careers)"
             className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               isMenuOpen
                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
@@ -254,9 +262,9 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             type="button"
-            onClick={() => handleSelectNav('twenty-month-plan')}
+            onClick={() => handleSelectNav('dashboard')}
             className="flex items-center gap-2 text-left cursor-pointer group shrink-0"
-            title="TensorPlay AI — Interactive Engineering & Career Playground"
+            title="TensorPlay AI — Go to Study Dashboard"
           >
             <img
               src="/pwa-192x192.png"

@@ -14,9 +14,9 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'app-icon-1024.png'],
         manifest: {
           id: '/',
-          name: 'TensorPlay AI — AI Engineering Playground',
+          name: 'TensorPlay AI — Roadmap & Daily Planner',
           short_name: 'TensorPlay',
-          description: 'Interactive AI Engineering roadmap, Python & AI Book, coding drills, RAG & eval labs, and offline study companion.',
+          description: 'Unified AI Engineering roadmap, daily study planner, curated Hindi YouTube playlists, dataset lab, AI tutor, and offline study companion.',
           theme_color: '#0f172a',
           background_color: '#020617',
           display: 'standalone',
