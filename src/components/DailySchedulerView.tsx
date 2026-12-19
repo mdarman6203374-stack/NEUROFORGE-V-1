@@ -48,7 +48,6 @@ import { StudyCountdownTimer, RoutineBlockId } from './StudyCountdownTimer';
 import { FocusModePomodoroTimer } from './FocusModePomodoroTimer';
 import { AmbientNoisePlayer } from './AmbientNoisePlayer';
 import { FocusMusicPlayer } from './FocusMusicPlayer';
-import { AiStudyBuddyPanel } from './AiStudyBuddyPanel';
 import { MorningWarmupWidget } from './MorningWarmupWidget';
 import { PyodideSandbox } from './PyodideSandbox';
 import { WeeklyDigestModal } from './WeeklyDigestModal';
@@ -1560,17 +1559,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               </div>
             </div>
           </div>
-
-          {/* AI Study Buddy */}
-          {!isFocusMode && (
-            <div className="space-y-4">
-              <AiStudyBuddyPanel
-                activeTask={activeTask}
-                language={language}
-                completedDaysCount={completedCount}
-              />
-            </div>
-          )}
         </div>
 
         {/* Right Column: Browser Study Reminders + Pomodoro Timer + Quick Jump Matrix */}
