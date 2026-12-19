@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Sparkles,
   Sun,
   Moon,
   Download,
@@ -259,9 +258,12 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-2 text-left cursor-pointer group shrink-0"
             title="TensorPlay AI — Interactive Engineering & Career Playground"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-200 shrink-0">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-100 group-hover:text-white transition-colors" />
-            </div>
+            <img
+              src="/pwa-192x192.png"
+              alt="TensorPlay AI app icon"
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-sm shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-200 shrink-0"
+            />
             <span className="text-sm sm:text-base lg:text-lg font-black tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               Tensor
               <span className="bg-gradient-to-r from-cyan-500 via-indigo-500 to-violet-500 dark:from-cyan-400 dark:via-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
