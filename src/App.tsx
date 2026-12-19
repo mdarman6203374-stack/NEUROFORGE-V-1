@@ -924,6 +924,7 @@ export default function App() {
             completedConcepts={completedConcepts}
             completedDays={completedDays}
             pace={pace}
+            onSelectPace={setPace}
             streakState={streakState}
             userEmail={user?.email || null}
             selectedCareerId={selectedCareerId}
@@ -936,6 +937,7 @@ export default function App() {
           <CareerRoadmapsDirectoryView
             language={language}
             pace={pace}
+            onSelectPace={setPace}
             selectedCareerId={selectedCareerId}
             completedConcepts={completedConcepts}
             onOpenCareerView={handleOpenCareerView}

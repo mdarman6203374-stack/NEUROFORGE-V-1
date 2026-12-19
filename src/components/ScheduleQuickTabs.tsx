@@ -48,6 +48,12 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
       ? '14-Month Plan'
       : pace === '16-months'
       ? '16-Month Plan'
+      : pace === '10-months'
+      ? '10-Month Plan'
+      : pace === '6-months'
+      ? '6-Month Plan'
+      : pace === '3-months'
+      ? '3-Month Plan'
       : '20-Month Plan';
 
   const serialScheduleTabs = [
@@ -87,7 +93,7 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
         ? language === 'hinglish'
           ? 'Aaj ka Target'
           : 'Daily Block'
-        : '48-Day Plan',
+        : paceLabel,
       icon: CalendarCheck2
     },
     {

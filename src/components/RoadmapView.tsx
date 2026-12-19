@@ -379,7 +379,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Calendar className="w-3.5 h-3.5" />
-                  <span>Open 48-Day Schedule →</span>
+                  <span>Open Daily Plan →</span>
                 </button>
               )}
             </div>

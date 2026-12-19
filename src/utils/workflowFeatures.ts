@@ -86,6 +86,7 @@ export function computeAndSaveRebalancePlan(
     '16-months': '16-Month Timeline Preserved',
     '14-months': '14-Month Timeline Preserved',
     '12-months': '12-Month Timeline Preserved',
+    '10-months': '10-Month Timeline Preserved',
     '6-months': '6-Month Timeline Preserved',
     '3-months': '3-Month Timeline Preserved',
     '2-hours-daily': 'Target End Date Preserved'
@@ -187,7 +188,8 @@ export function getPaceDailyTargetMinutes(pace: SchedulePace): number {
     '16-months': 150,
     '14-months': 170,
     '12-months': 200,
-    '6-months': 240,
+    '10-months': 215,
+    '6-months': 270,
     '3-months': 360,
     '2-hours-daily': 120
   };

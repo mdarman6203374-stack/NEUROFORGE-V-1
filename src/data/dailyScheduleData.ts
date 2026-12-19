@@ -680,9 +680,12 @@ export function generateDailySchedule(pace: SchedulePace): DailyTask[] {
   } else if (pace === '12-months') {
     targetDays = 360; // 12 Months Track (360 days @ ~3.3 hrs/day)
     paceMinutes = 200;
+  } else if (pace === '10-months') {
+    targetDays = 300; // 10 Months Track (300 days @ ~3.6 hrs/day)
+    paceMinutes = 215;
   } else if (pace === '6-months') {
     targetDays = 180;
-    paceMinutes = 240;
+    paceMinutes = 270;
   } else if (pace === '3-months') {
     targetDays = 90;
     paceMinutes = 360;

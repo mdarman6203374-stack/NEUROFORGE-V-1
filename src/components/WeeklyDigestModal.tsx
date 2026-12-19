@@ -25,7 +25,8 @@ const PACE_DAILY_HOURS: Record<SchedulePace, number> = {
   '16-months': 2.5,
   '14-months': 2.9,
   '12-months': 3.3,
-  '6-months': 4.0,
+  '10-months': 3.6,
+  '6-months': 4.5,
   '3-months': 6.0,
   '2-hours-daily': 2.0
 };

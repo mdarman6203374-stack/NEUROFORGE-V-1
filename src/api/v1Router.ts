@@ -29,6 +29,7 @@ const VALID_PACES: SchedulePace[] = [
   '16-months',
   '14-months',
   '12-months',
+  '10-months',
   '6-months',
   '3-months',
   '2-hours-daily'
@@ -112,8 +113,8 @@ export const API_ENDPOINTS_CATALOG = [
   {
     method: 'GET',
     path: '/api/v1/careers/:id/schedule',
-    summary: '48-day tailored daily study schedule for any of the 40 tech careers (?pace, ?day)',
-    sample: '/api/v1/careers/generative-ai-engineer/schedule?pace=12-months'
+    summary: 'Multi-month daily study schedule (20, 16, 14, 10, or 6-month plans) for any of the 40 tech careers (?pace, ?day)',
+    sample: '/api/v1/careers/generative-ai-engineer/schedule?pace=14-months'
   },
   {
     method: 'GET',

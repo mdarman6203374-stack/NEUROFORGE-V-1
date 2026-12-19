@@ -48,13 +48,44 @@ export function getCareerTrackById(careerId: string): TechCareerTrack {
   );
 }
 
+export interface CareerPlanOption {
+  id: SchedulePace;
+  months: number;
+  days: number;
+  dailyMins: number;
+  label: string;
+  shortLabel: string;
+  hoursLabel: string;
+}
+
+export const CAREER_PLAN_OPTIONS: CareerPlanOption[] = [
+  { id: '20-months', months: 20, days: 600, dailyMins: 120, label: '20 Months ★', shortLabel: '20 mo', hoursLabel: '2.0h/day' },
+  { id: '16-months', months: 16, days: 480, dailyMins: 150, label: '16 Months', shortLabel: '16 mo', hoursLabel: '2.5h/day' },
+  { id: '14-months', months: 14, days: 420, dailyMins: 170, label: '14 Months', shortLabel: '14 mo', hoursLabel: '2.9h/day' },
+  { id: '10-months', months: 10, days: 300, dailyMins: 215, label: '10 Months', shortLabel: '10 mo', hoursLabel: '3.6h/day' },
+  { id: '6-months', months: 6, days: 180, dailyMins: 270, label: '6 Months', shortLabel: '6 mo', hoursLabel: '4.5h/day' },
+];
+
+export function getCareerPlanMeta(pace: SchedulePace): CareerPlanOption {
+  const found = CAREER_PLAN_OPTIONS.find((opt) => opt.id === pace);
+  if (found) return found;
+  if (pace === '12-months') {
+    return { id: '12-months', months: 12, days: 360, dailyMins: 200, label: '12 Months', shortLabel: '12 mo', hoursLabel: '3.3h/day' };
+  }
+  if (pace === '3-months') {
+    return { id: '3-months', months: 3, days: 90, dailyMins: 360, label: '3 Months', shortLabel: '3 mo', hoursLabel: '6.0h/day' };
+  }
+  return CAREER_PLAN_OPTIONS[0];
+}
+
 const PACE_DAY_MINUTES: Record<SchedulePace, number> = {
   '20-months': 120,
   '16-months': 150,
   '14-months': 170,
-  '12-months': 195,
-  '6-months': 240,
-  '3-months': 320,
+  '12-months': 200,
+  '10-months': 215,
+  '6-months': 270,
+  '3-months': 360,
   '2-hours-daily': 120,
 };
 
@@ -163,108 +194,129 @@ export function generateCareerDailySchedule(
   pace: SchedulePace
 ): DailyTask[] {
   const career = getCareerTrackById(careerId);
-  const dailyDurationMins = PACE_DAY_MINUTES[pace] || 120;
+  const planMeta = getCareerPlanMeta(pace);
+  const dailyDurationMins = PACE_DAY_MINUTES[pace] || planMeta.dailyMins || 120;
+  const totalDays = planMeta.days;
   const tasks: DailyTask[] = [];
+
+  const totalPhaseWeeks =
+    career.phases.reduce((sum, ph) => sum + Math.max(1, ph.durationWeeks || 1), 0) || 1;
+
+  // Allocate exact days per phase proportionally so sum === totalDays
+  const phaseDayCounts = career.phases.map((ph) =>
+    Math.max(1, Math.round((Math.max(1, ph.durationWeeks || 1) / totalPhaseWeeks) * totalDays))
+  );
+  let diff = totalDays - phaseDayCounts.reduce((a, b) => a + b, 0);
+  if (phaseDayCounts.length > 0 && diff !== 0) {
+    phaseDayCounts[phaseDayCounts.length - 1] = Math.max(
+      1,
+      phaseDayCounts[phaseDayCounts.length - 1] + diff
+    );
+  }
+
+  const FOCUS_ROTATION: Array<{
+    focusArea: DailyTask['focusArea'];
+    stageLabel: string;
+    hinglishStageLabel: string;
+  }> = [
+    { focusArea: 'Concept', stageLabel: 'Core Intuition & Video Lecture', hinglishStageLabel: 'Core Intuition aur Video Lecture' },
+    { focusArea: 'Coding', stageLabel: 'Hands-On Implementation Lab', hinglishStageLabel: 'Practical Implementation Lab' },
+    { focusArea: 'Project', stageLabel: 'Edge Cases & Project Integration', hinglishStageLabel: 'Edge Cases aur Project Integration' },
+    { focusArea: 'Revision', stageLabel: 'Active Recall & Interview Drill', hinglishStageLabel: 'Active Recall aur Mock Interview Drill' },
+    { focusArea: 'Concept', stageLabel: 'Architecture Deep-Dive', hinglishStageLabel: 'Architecture Deep-Dive' },
+    { focusArea: 'Coding', stageLabel: 'Optimization & Debugging Lab', hinglishStageLabel: 'Optimization aur Debugging Lab' },
+    { focusArea: 'Project', stageLabel: 'Testing & Production Hardening', hinglishStageLabel: 'Testing aur Production Hardening' },
+    { focusArea: 'Revision', stageLabel: 'Spaced Review & Capstone Checkpoint', hinglishStageLabel: 'Spaced Review aur Milestone Check' },
+  ];
+
   let dayNumber = 1;
 
   career.phases.forEach((phase, phaseIdx) => {
-    const phaseYoutube =
-      career.youtubePlaylists.find((yt) => yt.phaseMapped === phase.phaseNumber) ||
-      career.youtubePlaylists[phaseIdx % career.youtubePlaylists.length] ||
-      career.youtubePlaylists[0];
+    const phaseTotalDays = phaseDayCounts[phaseIdx] || 1;
+    const concepts = phase.concepts;
+    const phaseYoutubeList = career.youtubePlaylists.filter(
+      (yt) => yt.phaseMapped === phase.phaseNumber
+    );
+    const ytPool =
+      phaseYoutubeList.length > 0 ? phaseYoutubeList : career.youtubePlaylists;
 
-    const playlistLabel = phaseYoutube
-      ? `${phaseYoutube.channelName} (${phaseYoutube.languageTag}): ${phaseYoutube.playlistTitle}`
-      : `${career.title} Guided Video Playlist`;
-    const playlistQuery = phaseYoutube
-      ? phaseYoutube.playlistSearchQuery
-      : `${career.title} ${phase.title} tutorial playlist`;
+    for (let i = 0; i < phaseTotalDays; i++) {
+      const conceptIdx = Math.min(
+        Math.floor((i / phaseTotalDays) * concepts.length),
+        concepts.length - 1
+      );
+      const concept = concepts[conceptIdx] || concepts[0];
+      const conceptDaysCount = Math.max(1, Math.round(phaseTotalDays / (concepts.length || 1)));
+      const localDayInConcept = i % conceptDaysCount;
+      const cycleWeek = Math.floor(localDayInConcept / 4) + 1;
+      const rotation = FOCUS_ROTATION[localDayInConcept % FOCUS_ROTATION.length];
 
-    phase.concepts.forEach((concept, cIdx) => {
-      // Day 1 of concept: Concept Foundations & Video Lecture
-      tasks.push({
-        dayNumber: dayNumber++,
-        phaseId: `cr-${career.id}-phase-${phase.phaseNumber}`,
-        phaseNumber: phase.phaseNumber,
-        title: `${concept.title}: Core Intuition & Architecture`,
-        hinglishTitle: `${concept.title}: Core Intuition aur Video Lecture`,
-        focusArea: 'Concept',
-        durationMins: dailyDurationMins,
-        learningGoal: `${concept.description} Watch the curated playlist module and map out core mental models in your study notes.`,
-        hinglishGoal: `${concept.hinglishDesc} Curated YouTube video dekh kar apni bhasha mein crisp notes banayein.`,
-        recommendedHindiPlaylist: playlistLabel,
-        playlistSearchQuery: playlistQuery,
-        handsOnTask: `Write a structured concept summary & architecture sketch for "${concept.title}" before touching code.`,
-        quickCheckQuestion: concept.quickCheckQuestion,
-        quickCheckAnswer: concept.quickCheckAnswer,
-      });
+      const phaseYoutube =
+        ytPool[(conceptIdx + phaseIdx) % Math.max(1, ytPool.length)] ||
+        career.youtubePlaylists[0];
+      const playlistLabel = phaseYoutube
+        ? `${phaseYoutube.channelName} (${phaseYoutube.languageTag}): ${phaseYoutube.playlistTitle}`
+        : `${career.title} Guided Video Playlist`;
+      const playlistQuery = phaseYoutube
+        ? phaseYoutube.playlistSearchQuery
+        : `${career.title} ${phase.title} tutorial playlist`;
 
-      // Day 2 of concept: Hands-On Coding / Implementation Lab
-      tasks.push({
-        dayNumber: dayNumber++,
-        phaseId: `cr-${career.id}-phase-${phase.phaseNumber}`,
-        phaseNumber: phase.phaseNumber,
-        title: `${concept.title}: Hands-On Implementation Lab`,
-        hinglishTitle: `${concept.title}: Practical Implementation Lab`,
-        focusArea: 'Coding',
-        durationMins: dailyDurationMins,
-        learningGoal: `Translate "${concept.title}" from theory into working, testable artifacts: ${concept.handsOnTask}`,
-        hinglishGoal: `Aaj bina tutorial dekhe "${concept.title}" ka practical task khud build aur verify karein.`,
-        recommendedHindiPlaylist: playlistLabel,
-        playlistSearchQuery: playlistQuery,
-        handsOnTask: concept.handsOnTask,
-        quickCheckQuestion: concept.quickCheckQuestion,
-        quickCheckAnswer: concept.quickCheckAnswer,
-      });
-
-      // Day 3 of concept: Edge Cases, Failure Modes & Project Integration
       const targetProject =
-        cIdx % 2 === 0
+        conceptIdx % 2 === 0
           ? career.recommendedProjects[0] || `${career.title} Core Project`
           : career.recommendedProjects[1] || `${career.title} Portfolio Project`;
 
-      tasks.push({
-        dayNumber: dayNumber++,
-        phaseId: `cr-${career.id}-phase-${phase.phaseNumber}`,
-        phaseNumber: phase.phaseNumber,
-        title: `${concept.title}: Edge Cases & Project Build`,
-        hinglishTitle: `${concept.title}: Failure Modes aur Project Integration`,
-        focusArea: 'Project',
-        durationMins: dailyDurationMins,
-        learningGoal: `Stress-test "${concept.title}" under real-world failure modes and integrate it into "${targetProject}".`,
-        hinglishGoal: `Edge cases aur production failure traps test karke is skill ko "${targetProject}" mein integrate karein.`,
-        recommendedHindiPlaylist: playlistLabel,
-        playlistSearchQuery: playlistQuery,
-        handsOnTask: `Add automated checks, edge-case tests, and README architecture notes integrating "${concept.title}" into ${targetProject}.`,
-        quickCheckQuestion: `In a ${career.title} interview, what is the biggest production pitfall when applying ${concept.title}?`,
-        quickCheckAnswer: `${concept.quickCheckAnswer} Always validate boundary inputs, latency/cost impact, and observability before shipping.`,
-      });
-
-      // Day 4 of concept: Active Recall, Interview Drill & Revision
       const matchingInterview =
-        career.interviewQuestions[cIdx % career.interviewQuestions.length];
+        career.interviewQuestions[(conceptIdx + localDayInConcept) % career.interviewQuestions.length];
+
+      const sprintTag = cycleWeek > 1 ? ` · Sprint ${cycleWeek}` : '';
+
+      let learningGoal = `${concept.description} Watch the curated playlist module and document core mental models in your notes.`;
+      let hinglishGoal = `${concept.hinglishDesc} Curated YouTube video dekh kar apni bhasha mein crisp notes banayein.`;
+      let handsOnTask = `Write a structured concept summary & architecture sketch for "${concept.title}" before coding.`;
+      let quickCheckQuestion = concept.quickCheckQuestion;
+      let quickCheckAnswer = concept.quickCheckAnswer;
+
+      if (rotation.focusArea === 'Coding') {
+        learningGoal = `Translate "${concept.title}" from theory into working, testable code: ${concept.handsOnTask}`;
+        hinglishGoal = `Aaj bina tutorial dekhe "${concept.title}" ka practical task khud build aur verify karein.`;
+        handsOnTask =
+          cycleWeek > 1
+            ? `Extend your earlier "${concept.title}" build with refactoring, benchmarks, and cleaner abstractions.`
+            : concept.handsOnTask;
+      } else if (rotation.focusArea === 'Project') {
+        learningGoal = `Stress-test "${concept.title}" under real-world failure modes and integrate it into "${targetProject}".`;
+        hinglishGoal = `Edge cases aur production failure traps test karke is skill ko "${targetProject}" mein integrate karein.`;
+        handsOnTask = `Add automated checks, edge-case tests, and README architecture notes integrating "${concept.title}" into ${targetProject}.`;
+        quickCheckQuestion = `In a ${career.title} interview, what is the biggest production pitfall when applying ${concept.title}?`;
+        quickCheckAnswer = `${concept.quickCheckAnswer} Always validate boundary inputs, latency/cost impact, and observability before shipping.`;
+      } else if (rotation.focusArea === 'Revision') {
+        learningGoal = `Consolidate Phase ${phase.phaseNumber} (${phase.title}) with closed-book active recall, Feynman notes, and interview defense.`;
+        hinglishGoal = `Notes band karke "${concept.title}" ko 60 seconds mein samjhayein aur interview Q&A practice karein.`;
+        handsOnTask = `Explain "${concept.title}" in 5 bullet points from memory, then add a review flashcard and log one mistake to avoid.`;
+        if (matchingInterview) {
+          quickCheckQuestion = matchingInterview.question;
+          quickCheckAnswer = matchingInterview.answer;
+        }
+      }
 
       tasks.push({
         dayNumber: dayNumber++,
         phaseId: `cr-${career.id}-phase-${phase.phaseNumber}`,
         phaseNumber: phase.phaseNumber,
-        title: `${concept.title}: Active Recall & Interview Drill`,
-        hinglishTitle: `${concept.title}: Revision aur Mock Interview Drill`,
-        focusArea: 'Revision',
+        title: `${concept.title}: ${rotation.stageLabel}${sprintTag}`,
+        hinglishTitle: `${concept.title}: ${rotation.hinglishStageLabel}${sprintTag}`,
+        focusArea: rotation.focusArea,
         durationMins: dailyDurationMins,
-        learningGoal: `Consolidate Phase ${phase.phaseNumber} (${phase.title}) with closed-book active recall, Feynman summary, and mock interview defense.`,
-        hinglishGoal: `Notes band karke "${concept.title}" ko 60 seconds mein samjhayein aur interview Q&A practice karein.`,
+        learningGoal,
+        hinglishGoal,
         recommendedHindiPlaylist: playlistLabel,
         playlistSearchQuery: playlistQuery,
-        handsOnTask: `Explain "${concept.title}" in 5 bullet points from memory, then write clean review flashcards.`,
-        quickCheckQuestion: matchingInterview
-          ? matchingInterview.question
-          : concept.quickCheckQuestion,
-        quickCheckAnswer: matchingInterview
-          ? matchingInterview.answer
-          : concept.quickCheckAnswer,
+        handsOnTask,
+        quickCheckQuestion,
+        quickCheckAnswer,
       });
-    });
+    }
   });
 
   return tasks;

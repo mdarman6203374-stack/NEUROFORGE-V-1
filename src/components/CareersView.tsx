@@ -20,7 +20,9 @@ import {
 } from 'lucide-react';
 import {
   ALL_40_TECH_CAREERS,
+  CAREER_PLAN_OPTIONS,
   CAREER_TRACK_CATEGORIES,
+  getCareerPlanMeta,
   getCareerTrackById
 } from '../data/techCareersCatalog';
 import { CareerTrackCategory, Language, SchedulePace, StreakState } from '../types';
@@ -38,6 +40,7 @@ interface CareersViewProps {
   completedConcepts?: string[];
   completedDays?: number[];
   pace?: SchedulePace;
+  onSelectPace?: (pace: SchedulePace) => void;
   streakState?: StreakState;
   userEmail?: string | null;
   initialCareerTab?: 'roles' | 'interviewer' | 'portfolio';
@@ -55,6 +58,7 @@ export const CareersView: React.FC<CareersViewProps> = ({
   completedConcepts = ['p0-1', 'p0-2'],
   completedDays = [1, 2, 3],
   pace = '20-months',
+  onSelectPace,
   streakState = {
     currentStreak: 3,
     longestStreak: 5,
@@ -68,6 +72,7 @@ export const CareersView: React.FC<CareersViewProps> = ({
   onSelectCareerId,
   onOpenCareerView
 }) => {
+  const activePlanMeta = getCareerPlanMeta(pace);
   const [careerTab, setCareerTab] = useState<'roles' | 'interviewer' | 'portfolio'>(
     initialCareerTab
   );
@@ -227,7 +232,7 @@ export const CareersView: React.FC<CareersViewProps> = ({
             </div>
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-indigo-400" />
-              <span>1,920+ Tailored Daily Tasks</span>
+              <span>5 Plans: 20, 16, 14, 10 &amp; 6 Months</span>
             </div>
           </div>
 
@@ -611,6 +616,32 @@ export const CareersView: React.FC<CareersViewProps> = ({
                       </p>
                     </div>
 
+                    {/* Inline 5-Plan Duration Selector (20 / 16 / 14 / 10 / 6 Months) */}
+                    {onSelectPace && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                          Study Plan:
+                        </span>
+                        {CAREER_PLAN_OPTIONS.map((opt) => {
+                          const isSelected = pace === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => onSelectPace(opt.id)}
+                              className={`px-2.5 py-1 text-[11px] font-mono rounded-lg border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                                isSelected
+                                  ? 'bg-indigo-600 border-indigo-600 text-white font-semibold'
+                                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                              }`}
+                            >
+                              {opt.shortLabel} · {opt.days}d
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* Direct 1-Click Track Launchers */}
                     {onOpenCareerView && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -628,7 +659,9 @@ export const CareersView: React.FC<CareersViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Calendar className="w-3.5 h-3.5" />
-                          <span>Open Daily Schedule (48 Days)</span>
+                          <span>
+                            Open {activePlanMeta.months}-Month Plan ({activePlanMeta.days}d)
+                          </span>
                         </button>
                         <button
                           type="button"

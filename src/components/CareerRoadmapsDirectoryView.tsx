@@ -14,7 +14,12 @@ import {
   Youtube
 } from 'lucide-react';
 import { CareerTrackCategory, Language, SchedulePace, TechCareerTrack } from '../types';
-import { ALL_40_TECH_CAREERS, CAREER_TRACK_CATEGORIES } from '../data/techCareersCatalog';
+import {
+  ALL_40_TECH_CAREERS,
+  CAREER_PLAN_OPTIONS,
+  CAREER_TRACK_CATEGORIES,
+  getCareerPlanMeta
+} from '../data/techCareersCatalog';
 import {
   CareerPhasePlanPanel,
   buildCareerPhaseItems,
@@ -25,6 +30,7 @@ import {
 interface CareerRoadmapsDirectoryViewProps {
   language: Language;
   pace: SchedulePace;
+  onSelectPace?: (pace: SchedulePace) => void;
   selectedCareerId: string;
   completedConcepts: string[];
   onOpenCareerView: (
@@ -52,10 +58,12 @@ const escapeCsv = (val: string | number): string => {
 export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewProps> = ({
   language,
   pace,
+  onSelectPace,
   selectedCareerId,
   completedConcepts,
   onOpenCareerView
 }) => {
+  const activePlanMeta = getCareerPlanMeta(pace);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | CareerTrackCategory>('All');
   const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
@@ -364,6 +372,21 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
             <option value="hindi">Hindi / Hinglish</option>
             <option value="english">English</option>
           </select>
+
+          {onSelectPace && (
+            <select
+              value={pace}
+              onChange={(e) => onSelectPace(e.target.value as SchedulePace)}
+              aria-label="Select study plan duration"
+              className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-indigo-700 dark:text-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+            >
+              {CAREER_PLAN_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.months}-Month Plan ({opt.days}d · {opt.hoursLabel})
+                </option>
+              ))}
+            </select>
+          )}
 
           {viewMode === 'serial' && (
             <div className="flex items-center gap-1.5 shrink-0">
@@ -731,7 +754,9 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
                           >
                             <CalendarCheck2 className="w-3.5 h-3.5" />
-                            <span>48-Day Schedule</span>
+                            <span>
+                              {activePlanMeta.months}-Month Plan ({activePlanMeta.days}d)
+                            </span>
                           </button>
                         </div>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400">

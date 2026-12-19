@@ -21,8 +21,10 @@ import { SchedulePace, Language, DailyTask, StudyReminderConfig } from '../types
 import { generateDailySchedule } from '../data/dailyScheduleData';
 import {
   ALL_40_TECH_CAREERS,
+  CAREER_PLAN_OPTIONS,
   CAREER_TRACK_CATEGORIES,
   generateCareerDailySchedule,
+  getCareerPlanMeta,
   getCareerTrackById
 } from '../data/techCareersCatalog';
 import { StudyCountdownTimer } from './StudyCountdownTimer';
@@ -88,14 +90,12 @@ const WEEKDAYS = [
   { label: 'S', full: 'Sat', value: 6 }
 ];
 
-const PACE_OPTIONS: Array<{ id: SchedulePace; label: string; sub: string }> = [
-  { id: '20-months', label: '20 Months ★', sub: '2.0h/day' },
-  { id: '16-months', label: '16 Months', sub: '2.5h/day' },
-  { id: '14-months', label: '14 Months', sub: '2.9h/day' },
-  { id: '12-months', label: '12 Months', sub: '3.3h/day' },
-  { id: '6-months', label: '6 Months', sub: '4.0h/day' },
-  { id: '3-months', label: '3 Months', sub: '6.0h/day' }
-];
+const PACE_OPTIONS: Array<{ id: SchedulePace; label: string; sub: string }> =
+  CAREER_PLAN_OPTIONS.map((opt) => ({
+    id: opt.id,
+    label: opt.label,
+    sub: opt.hoursLabel
+  }));
 
 export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   pace,
@@ -367,7 +367,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                     <optgroup key={cat} label={cat}>
                       {ALL_40_TECH_CAREERS.filter((c) => c.category === cat).map((career) => (
                         <option key={career.id} value={career.id}>
-                          #{String(career.rank).padStart(2, '0')} {career.title} (48 Days)
+                          #{String(career.rank).padStart(2, '0')} {career.title} ({getCareerPlanMeta(pace).months} Months)
                         </option>
                       ))}
                     </optgroup>
@@ -402,22 +402,22 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   ? language === 'hinglish'
                     ? 'Target Timeline ke hisaab se Daily Study Schedule'
                     : 'Day-by-Day Study Routine & Practice Engine'
-                  : `${activeCareer?.title} — 48-Day Schedule`}
+                  : `${activeCareer?.title} — ${getCareerPlanMeta(pace).months}-Month Plan`}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 {isMasterAi
                   ? language === 'hinglish'
-                    ? '20, 16, 14, 12, 6, ya 3 months track chunein — rozana ka schedule aur time-box apne aap adjust ho jayega.'
-                    : 'Select your completion timeframe (20, 16, 14, 12, 6, or 3 months) — daily hours and milestones adapt automatically.'
+                    ? '20, 16, 14, 10, ya 6 months track chunein — rozana ka schedule aur time-box apne aap adjust ho jayega.'
+                    : 'Select your completion timeframe (20, 16, 14, 10, or 6 months) — daily hours and milestones adapt automatically.'
                   : language === 'hinglish'
-                  ? `${activeCareer?.title} ke liye 48 din ka structured roadmap schedule — concept, coding lab, project build aur interview revision with curated YouTube playlists.`
-                  : `Dedicated 48-day sprint for ${activeCareer?.title}: daily Concept, Coding Lab, Project Integration & Interview Revision blocks with curated YouTube playlists.`}
+                  ? `${activeCareer?.title} ke liye ${getCareerPlanMeta(pace).months}-month (${getCareerPlanMeta(pace).days} days) structured roadmap schedule — concept, coding lab, project build aur interview revision with curated YouTube playlists.`
+                  : `${getCareerPlanMeta(pace).months}-month plan (${getCareerPlanMeta(pace).days} days) for ${activeCareer?.title}: daily Concept, Coding Lab, Project Integration & Interview Revision blocks with curated YouTube playlists.`}
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row xl:items-center gap-2.5 shrink-0">
-              {/* Interactive Pace Selector Buttons */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">
+              {/* Interactive Pace Selector Buttons (20 / 16 / 14 / 10 / 6 Months) */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">
                 {PACE_OPTIONS.map((opt) => {
                   const isSelected = pace === opt.id;
                   return (

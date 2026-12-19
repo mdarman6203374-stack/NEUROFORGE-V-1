@@ -5,6 +5,7 @@ export type SchedulePace =
   | '16-months'
   | '14-months'
   | '12-months'
+  | '10-months'
   | '6-months'
   | '3-months'
   | '2-hours-daily';

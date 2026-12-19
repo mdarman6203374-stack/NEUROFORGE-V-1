@@ -88,6 +88,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       ? '3-Month Track'
       : pace === '6-months'
       ? '6-Month Track'
+      : pace === '10-months'
+      ? '10-Month Track'
       : `${trackConfig.months}-Month Track`;
 
   const allConcepts = useMemo(() => phases.flatMap((p) => p.concepts), [phases]);
