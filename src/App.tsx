@@ -698,11 +698,12 @@ export default function App() {
 
   const handleOpenCareerView = (
     careerId: string,
-    targetTab: 'roadmap' | 'daily-planner' | 'hindi-playlists'
+    targetTab: 'roadmap' | 'daily-planner' | 'hindi-playlists',
+    dayNumber?: number
   ) => {
     setSelectedCareerId(careerId);
     if (targetTab === 'daily-planner') {
-      setSelectedPlannerDay(1);
+      setSelectedPlannerDay(dayNumber ?? 1);
     }
     setActiveTab(targetTab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -822,6 +823,7 @@ export default function App() {
               completedConceptsCount={quickTabDoneConcepts}
               totalConceptsCount={quickTabConcepts.length}
               selectedCareerId={selectedCareerId}
+              onSelectCareerId={setSelectedCareerId}
             />
           </div>
         );
@@ -960,6 +962,7 @@ export default function App() {
         {activeTab === 'career-roadmaps' && (
           <CareerRoadmapsDirectoryView
             language={language}
+            pace={pace}
             selectedCareerId={selectedCareerId}
             completedConcepts={completedConcepts}
             onOpenCareerView={handleOpenCareerView}

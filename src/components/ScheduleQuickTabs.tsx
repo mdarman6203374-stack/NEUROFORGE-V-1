@@ -60,20 +60,27 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
     },
     {
       step: '02',
+      id: 'career-roadmaps',
+      label: 'All Roadmaps',
+      sublabel: 'Index & YT',
+      icon: ListOrdered
+    },
+    {
+      step: '03',
       id: 'twenty-month-plan',
       label: 'Master Plan',
       sublabel: language === 'hinglish' ? 'Schedule' : 'Timeline',
       icon: CalendarRange
     },
     {
-      step: '03',
+      step: '04',
       id: 'roadmap',
       label: 'Roadmap',
       sublabel: isMasterAi ? 'Phase 0–8' : 'Phase 1–4',
       icon: Map
     },
     {
-      step: '04',
+      step: '05',
       id: 'daily-planner',
       label: 'Daily Planner',
       sublabel: isMasterAi
@@ -84,7 +91,7 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
       icon: CalendarCheck2
     },
     {
-      step: '05',
+      step: '06',
       id: 'hindi-playlists',
       label: 'YouTube Playlists',
       sublabel: isMasterAi
@@ -95,20 +102,13 @@ export const ScheduleQuickTabs: React.FC<ScheduleQuickTabsProps> = ({
       icon: Youtube
     },
     {
-      step: '06',
+      step: '07',
       id: 'careers',
       label: '40 Tech Careers',
       sublabel: activeCareer
         ? `#${String(activeCareer.rank).padStart(2, '0')} Selected`
         : 'All 40 Roles',
       icon: Briefcase
-    },
-    {
-      step: '07',
-      id: 'career-roadmaps',
-      label: 'Career Index',
-      sublabel: 'Roadmaps & YT',
-      icon: ListOrdered
     }
   ];
 

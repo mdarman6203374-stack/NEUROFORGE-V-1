@@ -20,6 +20,7 @@ import {
   Compass,
   LayoutDashboard,
   ListOrdered,
+  CalendarRange,
 } from 'lucide-react';
 import { Language, StreakMilestone, StreakState, SunLocationInfo, ThemeMode } from '../types';
 import { ComputedSunTimes } from '../utils/sunTimes';
@@ -59,7 +60,7 @@ interface NavItemDef {
   label: string;
   desc: string;
   hinglishDesc: string;
-  group: 'Study Plan' | 'Interactive Labs' | 'Career & Data';
+  group: 'Planners & Roadmaps' | 'Daily Study' | 'Interactive Labs' | 'Career & Data';
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -69,32 +70,56 @@ const NAV_ITEMS: NavItemDef[] = [
     label: 'Dashboard',
     desc: 'Daily progress summary, next study session & roadmap status',
     hinglishDesc: 'Aaj ka study focus, daily progress aur roadmap overview',
-    group: 'Study Plan',
+    group: 'Planners & Roadmaps',
     icon: LayoutDashboard,
   },
   {
+    id: 'career-roadmaps',
+    label: 'All Roadmaps & Playlists',
+    desc: 'Master Plan + #01–#40 roadmaps with phase-wise YouTube playlists',
+    hinglishDesc: 'Master Plan aur #01–#40 careers ke roadmaps & YT serial wise',
+    group: 'Planners & Roadmaps',
+    icon: ListOrdered,
+  },
+  {
+    id: 'twenty-month-plan',
+    label: 'Master Plan Timeline',
+    desc: '12, 14, 16 & 20-month phase schedule for AI Engineering',
+    hinglishDesc: '12 se 20 mahine ka AI Engineering phase schedule',
+    group: 'Planners & Roadmaps',
+    icon: CalendarRange,
+  },
+  {
     id: 'roadmap',
-    label: 'Roadmap',
+    label: 'Active Roadmap',
     desc: 'Interactive concept checklists & phase milestones',
     hinglishDesc: 'Phase-wise concepts & progress tracker',
-    group: 'Study Plan',
+    group: 'Planners & Roadmaps',
     icon: Map,
   },
   {
     id: 'daily-planner',
     label: 'Daily Planner',
-    desc: 'Daily study routine, Pomodoro & Focus Mode',
-    hinglishDesc: 'Rozana ka study target, Pomodoro & Focus Mode',
-    group: 'Study Plan',
+    desc: 'Daily study routine, Focus Timer & spaced recall',
+    hinglishDesc: 'Rozana ka study target, Focus Timer & revision',
+    group: 'Daily Study',
     icon: CalendarCheck2,
   },
   {
     id: 'hindi-playlists',
     label: 'YouTube Playlists',
-    desc: 'Curated Hindi & Hinglish AI engineering playlists',
-    hinglishDesc: 'Top Hindi YouTube playlists phase-wise',
-    group: 'Study Plan',
+    desc: 'Curated Hindi & English playlists mapped by phase',
+    hinglishDesc: 'Top Hindi & English YouTube playlists phase-wise',
+    group: 'Daily Study',
     icon: Youtube,
+  },
+  {
+    id: 'achievements',
+    label: 'Achievements',
+    desc: 'Badges, streak milestones & study activity',
+    hinglishDesc: 'Badges, milestones & streak records',
+    group: 'Daily Study',
+    icon: Trophy,
   },
   {
     id: 'dataset-lab',
@@ -117,7 +142,7 @@ const NAV_ITEMS: NavItemDef[] = [
     label: 'Future Projects',
     desc: 'Production & visionary capstone specifications',
     hinglishDesc: 'Resume & visionary AI capstone specs',
-    group: 'Career & Data',
+    group: 'Interactive Labs',
     icon: Rocket,
   },
   {
@@ -127,22 +152,6 @@ const NAV_ITEMS: NavItemDef[] = [
     hinglishDesc: '40 tech careers — roadmaps, playlists & mock interviews',
     group: 'Career & Data',
     icon: Briefcase,
-  },
-  {
-    id: 'career-roadmaps',
-    label: 'Career Roadmaps & Playlists',
-    desc: 'Serial #01–#40 roadmaps with phase-wise YouTube playlists & search',
-    hinglishDesc: '#01–#40 sabhi careers ke roadmap & YouTube playlists serial wise',
-    group: 'Career & Data',
-    icon: ListOrdered,
-  },
-  {
-    id: 'achievements',
-    label: 'Achievements',
-    desc: 'Badges, streak milestones & study activity',
-    hinglishDesc: 'Badges, milestones & streak records',
-    group: 'Career & Data',
-    icon: Trophy,
   },
   {
     id: 'future-outlook',
@@ -163,7 +172,8 @@ const NAV_ITEMS: NavItemDef[] = [
 ];
 
 const NAV_GROUPS: Array<NavItemDef['group']> = [
-  'Study Plan',
+  'Planners & Roadmaps',
+  'Daily Study',
   'Interactive Labs',
   'Career & Data',
 ];

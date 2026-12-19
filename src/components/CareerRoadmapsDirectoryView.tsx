@@ -2,12 +2,9 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   CalendarCheck2,
-  Check,
   ChevronDown,
   ChevronUp,
-  Copy,
   Download,
-  ExternalLink,
   LayoutList,
   ListOrdered,
   Map,
@@ -16,21 +13,29 @@ import {
   X,
   Youtube
 } from 'lucide-react';
-import { CareerTrackCategory, Language, TechCareerTrack } from '../types';
+import { CareerTrackCategory, Language, SchedulePace, TechCareerTrack } from '../types';
 import { ALL_40_TECH_CAREERS, CAREER_TRACK_CATEGORIES } from '../data/techCareersCatalog';
+import {
+  CareerPhasePlanPanel,
+  buildCareerPhaseItems,
+  buildMasterAiPhaseItems,
+  buildYoutubeSearchUrl
+} from './CareerPhasePlanPanel';
 
 interface CareerRoadmapsDirectoryViewProps {
   language: Language;
+  pace: SchedulePace;
   selectedCareerId: string;
   completedConcepts: string[];
-  onOpenCareerView: (careerId: string, targetTab: 'roadmap' | 'daily-planner' | 'hindi-playlists') => void;
+  onOpenCareerView: (
+    careerId: string,
+    targetTab: 'roadmap' | 'daily-planner' | 'hindi-playlists',
+    dayNumber?: number
+  ) => void;
 }
 
 type LanguageFilter = 'all' | 'hindi' | 'english';
 type ViewMode = 'serial' | 'table';
-
-const buildYoutubeSearchUrl = (query: string) =>
-  `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 
 const matchesLanguageFilter = (langTag: string, filter: LanguageFilter): boolean => {
   if (filter === 'all') return true;
@@ -46,6 +51,7 @@ const escapeCsv = (val: string | number): string => {
 
 export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewProps> = ({
   language,
+  pace,
   selectedCareerId,
   completedConcepts,
   onOpenCareerView
@@ -56,10 +62,34 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
   const [viewMode, setViewMode] = useState<ViewMode>('serial');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
-    if (ALL_40_TECH_CAREERS[0]) initial[ALL_40_TECH_CAREERS[0].id] = true;
+    if (selectedCareerId) {
+      initial[selectedCareerId] = true;
+    } else if (ALL_40_TECH_CAREERS[0]) {
+      initial[ALL_40_TECH_CAREERS[0].id] = true;
+    }
     return initial;
   });
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const masterAiPhases = useMemo(
+    () => buildMasterAiPhaseItems(pace, language),
+    [pace, language]
+  );
+
+  const showMasterPlan = useMemo(() => {
+    if (selectedCategory !== 'All' && selectedCategory !== 'AI & Data') return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [
+      '#00',
+      '00',
+      'master plan',
+      'ai engineering',
+      'llm',
+      'rag',
+      'pytorch',
+      'transformers'
+    ].some((t) => t.includes(q) || q.includes(t));
+  }, [selectedCategory, searchQuery]);
 
   const filteredCareers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -130,6 +160,7 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
 
   const handleExpandAll = () => {
     const next: Record<string, boolean> = {};
+    if (showMasterPlan) next['master-ai'] = true;
     filteredCareers.forEach((c) => {
       next[c.id] = true;
     });
@@ -138,16 +169,6 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
 
   const handleCollapseAll = () => {
     setExpandedIds({});
-  };
-
-  const handleCopyQuery = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey(null), 1400);
-    } catch {
-      // Ignore clipboard failure
-    }
   };
 
   const handleExportCsv = () => {
@@ -252,17 +273,17 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
               <ListOrdered className="w-4 h-4 shrink-0" />
-              <span>Separate Serial Directory · #01 to #40</span>
+              <span>All Planners &amp; Roadmaps · #00 to #40</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               {language === 'hinglish'
-                ? 'All 40 Career Roadmaps & Serial YouTube Playlists'
-                : 'Career Roadmaps & Serial YouTube Playlists'}
+                ? 'Master Plan + All 40 Career Roadmaps & Playlists'
+                : 'All Career Roadmaps & Serial YouTube Playlists'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
               {language === 'hinglish'
-                ? 'Har career (#01–#40) ka step-by-step phase roadmap aur exact YouTube playlist serial wise ek jagah — instant search aur CSV export ke saath.'
-                : 'Browse every career option (#01–#40) with ordered roadmap phases and serial-numbered YouTube playlists in one searchable index.'}
+                ? 'Kisi bhi career par click karein aur uska phase-wise roadmap, YouTube playlist aur daily planner ek saath dekhein.'
+                : 'Click any career (#00–#40) to immediately see its phase-wise roadmap, mapped YouTube playlists, and direct daily planner links.'}
             </p>
           </div>
 
@@ -391,13 +412,13 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
           </div>
 
           <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            {filteredCareers.length} careers · {stats.totalPhases} phases · {stats.totalPlaylists} playlists
+            {filteredCareers.length + (showMasterPlan ? 1 : 0)} plans · {stats.totalPhases + (showMasterPlan ? masterAiPhases.length : 0)} phases · {stats.totalPlaylists} playlists
           </div>
         </div>
       </section>
 
       {/* Empty Search Result */}
-      {filteredCareers.length === 0 ? (
+      {filteredCareers.length === 0 && !showMasterPlan ? (
         <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
           <p className="text-sm font-semibold text-slate-900 dark:text-white">
             No career roadmaps matched “{searchQuery}”
@@ -516,8 +537,100 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
           </div>
         </div>
       ) : (
-        /* Expandable Serial List View (#01 to #40) */
+        /* Expandable Serial List View (#00 Master Plan + #01 to #40) */
         <div className="space-y-3">
+          {showMasterPlan && (() => {
+            const isExpanded = Boolean(expandedIds['master-ai']) || Boolean(searchQuery.trim());
+            const isSelected = selectedCareerId === 'master-ai';
+            const totalWeeks = masterAiPhases.reduce((s, p) => s + p.durationWeeks, 0);
+            const totalPlaylists = masterAiPhases.reduce((s, p) => s + p.playlists.length, 0);
+            const allConceptIds = masterAiPhases.flatMap((p) => p.concepts.map((c) => c.id));
+            const doneCount = allConceptIds.filter((id) => completedConcepts.includes(id)).length;
+
+            return (
+              <article
+                className={`bg-white dark:bg-slate-900 rounded-xl border transition-colors ${
+                  isSelected
+                    ? 'border-indigo-400 dark:border-indigo-600'
+                    : 'border-indigo-200 dark:border-indigo-900/70'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleExpanded('master-ai')}
+                  aria-expanded={isExpanded}
+                  className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 rounded-xl transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                    <span className="font-mono text-sm font-bold tabular-nums text-indigo-600 dark:text-indigo-400 w-9 shrink-0">
+                      #00
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                          AI Engineering Master Plan
+                        </h2>
+                        <span className="text-xs text-slate-400 hidden sm:inline">·</span>
+                        <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                          Flagship Curriculum
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <span>{masterAiPhases.length} phases</span>
+                        <span>{totalWeeks}w total</span>
+                        <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400 font-sans font-medium">
+                          <Youtube className="w-3.5 h-3.5 shrink-0" />
+                          <span>{totalPlaylists} playlists</span>
+                        </span>
+                        {doneCount > 0 && (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {doneCount}/{allConceptIds.length} done
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-slate-400">
+                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </div>
+                </button>
+
+                {isExpanded && (
+                  <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenCareerView('master-ai', 'roadmap')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                      >
+                        <Map className="w-3.5 h-3.5" />
+                        <span>Open Roadmap</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCareerView('master-ai', 'daily-planner', 1)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <CalendarCheck2 className="w-3.5 h-3.5" />
+                        <span>Open Daily Planner</span>
+                      </button>
+                    </div>
+                    <CareerPhasePlanPanel
+                      careerId="master-ai"
+                      careerTitle="AI Engineering Master Plan"
+                      phases={masterAiPhases}
+                      completedConcepts={completedConcepts}
+                      language={language}
+                      onOpenPlannerDay={(id, day) => onOpenCareerView(id, 'daily-planner', day)}
+                      onOpenRoadmap={(id) => onOpenCareerView(id, 'roadmap')}
+                      onOpenPlaylists={(id) => onOpenCareerView(id, 'hindi-playlists')}
+                    />
+                  </div>
+                )}
+              </article>
+            );
+          })()}
+
           {filteredCareers.map((career) => {
             const isExpanded = Boolean(expandedIds[career.id]) || Boolean(searchQuery.trim());
             const isSelected = selectedCareerId === career.id;
@@ -587,155 +700,58 @@ export const CareerRoadmapsDirectoryView: React.FC<CareerRoadmapsDirectoryViewPr
                   </div>
                 </button>
 
-                {/* Expanded Serial Roadmap Phases + Serial YouTube Playlists */}
-                {isExpanded && (
-                  <div className="px-4 sm:px-5 pb-5 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-5">
-                    {/* Serial Roadmap Phases (Phase 01 -> 04) */}
-                    <div className="space-y-2 pt-3">
+                {/* Expanded Unified Phase-Wise Roadmap + YouTube Playlists + Exact Day Jumps */}
+                {isExpanded && (() => {
+                  const careerPhases = buildCareerPhaseItems(career, pace, language);
+                  const filteredPhases =
+                    languageFilter === 'all'
+                      ? careerPhases
+                      : careerPhases.map((p) => ({
+                          ...p,
+                          playlists: p.playlists.filter((yt) =>
+                            matchesLanguageFilter(yt.languageTag, languageFilter)
+                          )
+                        }));
+
+                  return (
+                    <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
-                          Serial Roadmap ({career.phases.length} Phases)
-                        </h3>
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => onOpenCareerView(career.id, 'roadmap')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
                           >
-                            <Map className="w-3 h-3" />
+                            <Map className="w-3.5 h-3.5" />
                             <span>Interactive Roadmap</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => onOpenCareerView(career.id, 'daily-planner')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                            onClick={() => onOpenCareerView(career.id, 'daily-planner', 1)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
                           >
-                            <CalendarCheck2 className="w-3 h-3" />
+                            <CalendarCheck2 className="w-3.5 h-3.5" />
                             <span>48-Day Schedule</span>
                           </button>
                         </div>
-                      </div>
-
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                        {career.phases.map((phase) => {
-                          const mappedYoutube = sortedPlaylists.filter(
-                            (yt) =>
-                              yt.phaseMapped === phase.phaseNumber &&
-                              matchesLanguageFilter(yt.languageTag, languageFilter)
-                          );
-
-                          return (
-                            <div
-                              key={`${career.id}-phase-${phase.phaseNumber}`}
-                              className="p-3.5 bg-slate-50/50 dark:bg-slate-950/40 space-y-2.5"
-                            >
-                              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                <div className="flex items-baseline gap-2">
-                                  <span className="font-mono text-xs font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
-                                    Phase 0{phase.phaseNumber}
-                                  </span>
-                                  <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
-                                    {language === 'hinglish' ? phase.hinglishTitle : phase.title}
-                                  </span>
-                                </div>
-                                <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                  {phase.durationWeeks} weeks
-                                </span>
-                              </div>
-
-                              {/* Serial Concepts inside Phase */}
-                              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-                                {phase.concepts.map((concept, cIdx) => (
-                                  <span key={concept.id} className="inline-flex items-baseline gap-1">
-                                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                                      {phase.phaseNumber}.{cIdx + 1}
-                                    </span>
-                                    <span>{concept.title}</span>
-                                  </span>
-                                ))}
-                              </div>
-
-                              {/* Mapped YouTube Playlists right below each Phase */}
-                              {mappedYoutube.length > 0 && (
-                                <div className="space-y-1.5 pt-1">
-                                  {mappedYoutube.map((yt, mIdx) => {
-                                    const serialPlNum = sortedPlaylists.indexOf(yt) + 1;
-                                    const copyId = `${career.id}-${phase.phaseNumber}-${mIdx}`;
-                                    const isCopied = copiedKey === copyId;
-
-                                    return (
-                                      <div
-                                        key={copyId}
-                                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-                                      >
-                                        <div className="flex items-start gap-2.5 min-w-0">
-                                          <span className="font-mono text-[11px] font-bold tabular-nums text-red-600 dark:text-red-400 shrink-0 mt-0.5">
-                                            PL {String(serialPlNum).padStart(2, '0')}
-                                          </span>
-                                          <div className="min-w-0">
-                                            <div className="text-xs font-semibold text-slate-900 dark:text-white leading-snug">
-                                              {yt.playlistTitle}
-                                            </div>
-                                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                              {yt.channelName} · {yt.languageTag}
-                                            </div>
-                                          </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              void handleCopyQuery(copyId, yt.playlistSearchQuery)
-                                            }
-                                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                            title="Copy YouTube search text"
-                                          >
-                                            {isCopied ? (
-                                              <Check className="w-3 h-3 text-emerald-500" />
-                                            ) : (
-                                              <Copy className="w-3 h-3" />
-                                            )}
-                                            <span>{isCopied ? 'Copied' : 'Copy'}</span>
-                                          </button>
-                                          <a
-                                            href={buildYoutubeSearchUrl(yt.playlistSearchQuery)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md bg-red-600 hover:bg-red-700 text-white whitespace-nowrap"
-                                          >
-                                            <span>YouTube</span>
-                                            <ExternalLink className="w-3 h-3" />
-                                          </a>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Full Serial Playlist Quick Reference (in case any playlist wasn't shown in a phase filter) */}
-                    {visiblePlaylists.length > 0 && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span>
-                          Skills: {career.requiredSkills.slice(0, 5).join(', ')}
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {career.averageSalaryINR} · {career.requiredSkills.slice(0, 3).join(', ')}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => onOpenCareerView(career.id, 'hindi-playlists')}
-                          className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline cursor-pointer"
-                        >
-                          Open full playlist page →
-                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      <CareerPhasePlanPanel
+                        careerId={career.id}
+                        careerTitle={career.title}
+                        phases={filteredPhases}
+                        completedConcepts={completedConcepts}
+                        language={language}
+                        onOpenPlannerDay={(id, day) => onOpenCareerView(id, 'daily-planner', day)}
+                        onOpenRoadmap={(id) => onOpenCareerView(id, 'roadmap')}
+                        onOpenPlaylists={(id) => onOpenCareerView(id, 'hindi-playlists')}
+                      />
+                    </div>
+                  );
+                })()}
               </article>
             );
           })}
