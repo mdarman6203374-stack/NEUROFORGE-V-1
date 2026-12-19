@@ -193,25 +193,6 @@ export default function App() {
   const [inAppReminderToast, setInAppReminderToast] = useState<{ title: string; body: string } | null>(null);
   const [selectedProject, setSelectedProject] = useState<ProjectDetails | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
-  const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
-
-  // Exit Focus Mode when leaving Daily Planner or pressing Escape
-  useEffect(() => {
-    if (activeTab !== 'daily-planner' && isFocusMode) {
-      setIsFocusMode(false);
-    }
-  }, [activeTab, isFocusMode]);
-
-  useEffect(() => {
-    if (!isFocusMode) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsFocusMode(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFocusMode]);
 
   // Persist themeMode preference
   useEffect(() => {
@@ -748,8 +729,6 @@ export default function App() {
     }
   };
 
-  const focusSessionActive = isFocusMode && activeTab === 'daily-planner';
-
   return (
     <FocusMusicProvider>
       <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 flex flex-col font-sans">
@@ -780,8 +759,8 @@ export default function App() {
         />
       )}
 
-      {/* Top Navigation Header + Separate 4-Step Roadmap Workflow Tabs (Hidden in Focus Mode) */}
-      {!focusSessionActive && (() => {
+      {/* Top Navigation Header + Separate Roadmap Workflow Tabs */}
+      {(() => {
         const quickTabConcepts =
           selectedCareerId === 'master-ai'
             ? ROADMAP_PHASES.flatMap((p) => p.concepts)
@@ -831,15 +810,11 @@ export default function App() {
 
       {/* Main Container */}
       <main
-        className={`relative z-10 flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 ${
-          focusSessionActive
-            ? 'max-w-6xl py-5 sm:py-7 pb-24'
-            : activeTab === 'daily-planner'
-            ? 'max-w-7xl py-8 pb-24'
-            : 'max-w-7xl py-8'
+        className={`relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 ${
+          activeTab === 'daily-planner' ? 'pb-24' : ''
         }`}
       >
-        {!focusSessionActive && <DailyQuoteBanner language={language} />}
+        <DailyQuoteBanner language={language} />
 
         {activeTab === 'dashboard' && (
           <HomeDashboardView
@@ -904,8 +879,6 @@ export default function App() {
             isFirestoreSynced={Boolean(user && dbMode === 'firestore-cloud')}
             onConnectFirestoreSync={signInWithGoogle}
             onShowInAppReminder={(title, body) => setInAppReminderToast({ title, body })}
-            isFocusMode={isFocusMode}
-            onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
             completedConcepts={completedConcepts}
             selectedCareerId={selectedCareerId}
             onSelectCareerId={setSelectedCareerId}
@@ -985,9 +958,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer (Hidden in Focus Mode) */}
-      {!focusSessionActive && (
-        <footer className="relative z-10 mt-auto border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm py-8">
+      {/* Footer */}
+      <footer className="relative z-10 mt-auto border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm py-8">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 dark:text-white">
@@ -1072,8 +1044,7 @@ export default function App() {
               </button>
             </div>
           </div>
-        </footer>
-      )}
+      </footer>
 
       {/* Modals */}
       <ProjectDetailModal
@@ -1110,8 +1081,8 @@ export default function App() {
         }}
       />
 
-      {/* Persistent Always-On 24/7 AI Tutor Drawer (hidden inside full tutor tab and Focus Mode) */}
-      {activeTab !== 'gemini-copilot' && !focusSessionActive && (
+      {/* Persistent Always-On 24/7 AI Tutor Drawer (hidden inside full tutor tab) */}
+      {activeTab !== 'gemini-copilot' && (
         <FloatingAiTutor
           learnerContext={learnerContext}
           onOpenFullTutor={() => setActiveTab('gemini-copilot')}
@@ -1127,11 +1098,7 @@ export default function App() {
 
       {/* Gentle In-App Study Reminder Toast */}
       {inAppReminderToast && (
-        <div
-          className={`fixed right-5 z-50 max-w-sm w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-2xl shadow-2xl p-4 flex items-start gap-3 ${
-            focusSessionActive ? 'bottom-24' : 'bottom-5'
-          }`}
-        >
+        <div className="fixed right-5 bottom-5 z-50 max-w-sm w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-2xl shadow-2xl p-4 flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <BellRing className="w-5 h-5" />
           </div>

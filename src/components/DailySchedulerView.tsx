@@ -3,7 +3,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Sparkles,
   ArrowRight,
   ArrowLeft,
   Flame,
@@ -11,13 +10,9 @@ import {
   BellRing,
   BellOff,
   Check,
-  Minimize2,
   RefreshCw,
   BarChart3,
   Trash2,
-  X,
-  Loader2,
-  Lightbulb,
   Compass,
   Cloud,
   Wand2
@@ -67,8 +62,6 @@ interface DailySchedulerViewProps {
   isFirestoreSynced?: boolean;
   onConnectFirestoreSync?: () => Promise<void>;
   onShowInAppReminder?: (title: string, body: string) => void;
-  isFocusMode?: boolean;
-  onToggleFocusMode?: () => void;
   completedConcepts?: string[];
   selectedCareerId?: string;
   onSelectCareerId?: (careerId: string) => void;
@@ -117,8 +110,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   isFirestoreSynced = false,
   onConnectFirestoreSync,
   onShowInAppReminder,
-  isFocusMode = false,
-  onToggleFocusMode,
   completedConcepts = ['p0-1', 'p0-2'],
   selectedCareerId = 'master-ai',
   onSelectCareerId,
@@ -157,44 +148,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
     loadRebalancePlan()
   );
   const [studyLogTick, setStudyLogTick] = useState<number>(0);
-  const [focusAiTipMap, setFocusAiTipMap] = useState<
-    Record<
-      string,
-      {
-        encouragementHeadline: string;
-        conceptTip: string;
-        microChallenge: string;
-        mindsetAnchor: string;
-        modelUsed?: string;
-      }
-    >
-  >({});
-  const [focusTipLoading, setFocusTipLoading] = useState<boolean>(false);
-  const [focusTipError, setFocusTipError] = useState<string | null>(null);
-  const [focusElapsedSeconds, setFocusElapsedSeconds] = useState<number>(0);
-  const [isInsightsOpen, setIsInsightsOpen] = useState<boolean>(false);
-  const [insightsLoading, setInsightsLoading] = useState<boolean>(false);
-  const [insightsError, setInsightsError] = useState<string | null>(null);
-  const [focusInsightsData, setFocusInsightsData] = useState<{
-    headline: string;
-    modelUsed?: string;
-    timeSpent: { metric: string; summary: string };
-    keyConceptsLearned: { metric: string; summary: string; items: string[] };
-    remainingTasks: { metric: string; summary: string; items: string[] };
-  } | null>(null);
-
-  // Track active deep-work elapsed seconds while Focus AI Mode is enabled
-  useEffect(() => {
-    if (!isFocusMode) {
-      setFocusElapsedSeconds(0);
-      setIsInsightsOpen(false);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setFocusElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [isFocusMode]);
 
   // Keep study logs list in sync whenever study logs are updated
   useEffect(() => {
@@ -258,7 +211,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   const activeTask = schedule.find((t) => t.dayNumber === currentDay) || schedule[0];
   const nextTask = schedule.find((t) => t.dayNumber === activeTask.dayNumber + 1) || null;
 
-  // Single source-of-truth session timer shared by Focus AI bar, countdown card, and 5-step retention loop
+  // Single source-of-truth session timer shared by countdown card and 5-step retention loop
   const sessionTimer = useSessionTimer({
     dailyTargetMins,
     dayNumber: activeTask.dayNumber,
@@ -276,130 +229,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
   }, [selectedCareerId, activeTask?.dayNumber, activeTask?.title]);
 
   const isDayCompleted = completedDays.includes(currentDay);
-  const activeFocusTipKey = `${selectedCareerId || 'master-ai'}:${activeTask.dayNumber}:${language}`;
-  const activeFocusTip = focusAiTipMap[activeFocusTipKey] || null;
-
-  const fetchFocusAiTip = async (forceRefresh = false) => {
-    const key = `${selectedCareerId || 'master-ai'}:${activeTask.dayNumber}:${language}`;
-    if (!forceRefresh && focusAiTipMap[key]) return;
-
-    setFocusTipLoading(true);
-    setFocusTipError(null);
-    try {
-      const res = await fetch('/api/focus/tip', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dayNumber: activeTask.dayNumber,
-          phaseNumber: activeTask.phaseNumber,
-          focusArea: activeTask.focusArea,
-          conceptTitle: language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title,
-          learningGoal: activeTask.learningGoal,
-          handsOnTask: activeTask.handsOnTask,
-          language,
-          careerTitle: activeCareer ? activeCareer.title : 'AI Engineering Master Plan',
-          previousTip: forceRefresh ? focusAiTipMap[key]?.conceptTip || '' : '',
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Unable to generate Focus AI concept tip');
-      }
-      setFocusAiTipMap((prev) => ({
-        ...prev,
-        [key]: {
-          ...data.tip,
-          modelUsed: data.modelUsed,
-        },
-      }));
-    } catch (err: any) {
-      setFocusTipError(err?.message || 'Unable to load Focus AI tip right now.');
-    } finally {
-      setFocusTipLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!isFocusMode) return;
-    if (!focusAiTipMap[activeFocusTipKey]) {
-      void fetchFocusAiTip(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFocusMode, activeFocusTipKey]);
-
-  const computeTodayFocusMinutes = (): number => {
-    let loggedMinsToday = 0;
-    try {
-      const todayPrefix = new Date().toISOString().split('T')[0];
-      const rawLogs = localStorage.getItem('ai_mastery_pomodoro_logs');
-      if (rawLogs) {
-        const parsedLogs = JSON.parse(rawLogs);
-        if (Array.isArray(parsedLogs)) {
-          loggedMinsToday = parsedLogs
-            .filter(
-              (item: any) =>
-                typeof item?.timestamp === 'string' && item.timestamp.startsWith(todayPrefix)
-            )
-            .reduce((sum: number, item: any) => sum + (Number(item?.durationMinutes) || 0), 0);
-        }
-      }
-    } catch {}
-    const activeTimerMins =
-      sessionTimer.activeBlock.countsTowardStudy
-        ? Math.floor(sessionTimer.elapsedSeconds / 60)
-        : 0;
-    const activeFocusMins = Math.round(focusElapsedSeconds / 60);
-    return Math.max(
-      Math.max(loggedMinsToday, sessionTimer.todayLoggedMins) + activeTimerMins,
-      activeFocusMins
-    );
-  };
-
-  const handleFetchFocusInsights = async (forceOpen = true) => {
-    if (!forceOpen && isInsightsOpen && focusInsightsData) {
-      setIsInsightsOpen(false);
-      return;
-    }
-    setIsInsightsOpen(true);
-    setInsightsLoading(true);
-    setInsightsError(null);
-    try {
-      const todayFocusMinutes = computeTodayFocusMinutes();
-      const res = await fetch('/api/focus/insights', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dayNumber: activeTask.dayNumber,
-          totalScheduleDays: schedule.length,
-          pace,
-          phaseNumber: activeTask.phaseNumber,
-          focusArea: activeTask.focusArea,
-          activeTaskTitle: language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title,
-          learningGoal: activeTask.learningGoal,
-          handsOnTask: activeTask.handsOnTask,
-          isDayCompleted,
-          todayFocusMinutes,
-          plannedDayMinutes: activeTask.durationMins || 120,
-          completedConcepts,
-          completedDaysCount: completedDays.length,
-          language,
-          careerId: selectedCareerId || 'master-ai',
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Unable to generate Focus Mode insights');
-      }
-      setFocusInsightsData({
-        ...data.insights,
-        modelUsed: data.modelUsed,
-      });
-    } catch (err: any) {
-      setInsightsError(err?.message || 'Unable to generate Focus Mode insights right now.');
-    } finally {
-      setInsightsLoading(false);
-    }
-  };
 
   const handleToggleCurrentDay = () => {
     toggleDay(currentDay);
@@ -514,79 +343,8 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
 
   return (
     <div className="daily-scheduler-view space-y-6 sm:space-y-8">
-      {/* Compact Focus AI Bar when Active OR Full Pace/Metrics Banner */}
-      {isFocusMode ? (
-        <div className="px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-300 dark:border-indigo-700/70 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-wider rounded-lg bg-indigo-600 text-white whitespace-nowrap shrink-0">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Focus AI</span>
-            </span>
-            <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
-              {activeCareer && (
-                <>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                    {activeCareer.title}
-                  </span>
-                  <span aria-hidden="true" className="mx-2 text-slate-400">·</span>
-                </>
-              )}
-              <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
-                DAY {activeTask.dayNumber}/{schedule.length}
-              </span>
-              <span aria-hidden="true" className="mx-2 text-slate-400">·</span>
-              <span className="truncate">
-                {language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <StudyCountdownTimer
-              variant="compact"
-              controller={sessionTimer}
-              language={language}
-              dayNumber={activeTask.dayNumber}
-              taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
-              dailyTargetMins={totalMins}
-            />
-            <button
-              type="button"
-              onClick={() => void handleFetchFocusInsights(false)}
-              aria-expanded={isInsightsOpen}
-              disabled={insightsLoading}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                isInsightsOpen
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/80'
-              }`}
-              title="Analyze today's progress with Gemini (Time Spent, Key Concepts Learned & Remaining Tasks)"
-            >
-              {insightsLoading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <BarChart3 className="w-3.5 h-3.5" />
-              )}
-              <span>{insightsLoading ? 'Analyzing...' : 'Insights'}</span>
-            </button>
-            {onToggleFocusMode && (
-              <button
-                type="button"
-                onClick={onToggleFocusMode}
-                aria-pressed={true}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                title="Exit Focus AI workspace (Esc)"
-              >
-                <Minimize2 className="w-3.5 h-3.5" />
-                <span>Exit Focus AI</span>
-                <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">(Esc)</span>
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        /* Top Banner: Career Track Selector + Pace Selector (20/16/14/12/6/3 Months) & Streak Statistics */
-        <div className="p-6 sm:p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+      {/* Top Banner: Career Track Selector + Pace Selector (20/16/14/12/6/3 Months) & Streak Statistics */}
+      <div className="p-6 sm:p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
           {/* Career Track Schedule Selector */}
           {onSelectCareerId && (
             <div className="pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -631,27 +389,13 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
 
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  <Calendar className="w-4 h-4" />
-                  <span>
-                    {isMasterAi
-                      ? 'CUSTOMIZED DAILY STUDY ENGINE'
-                      : `#${String(activeCareer?.rank || 1).padStart(2, '0')} ${activeCareer?.category.toUpperCase()} SCHEDULE`}
-                  </span>
-                </div>
-                {onToggleFocusMode && (
-                  <button
-                    type="button"
-                    onClick={onToggleFocusMode}
-                    aria-pressed={false}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 xl:hidden"
-                    title="Enable Focus AI mode: hides distractions & gives an AI concept study tip"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Focus AI</span>
-                  </button>
-                )}
+              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                <Calendar className="w-4 h-4" />
+                <span>
+                  {isMasterAi
+                    ? 'CUSTOMIZED DAILY STUDY ENGINE'
+                    : `#${String(activeCareer?.rank || 1).padStart(2, '0')} ${activeCareer?.category.toUpperCase()} SCHEDULE`}
+                </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                 {isMasterAi
@@ -692,19 +436,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   );
                 })}
               </div>
-
-              {onToggleFocusMode && (
-                <button
-                  type="button"
-                  onClick={onToggleFocusMode}
-                  aria-pressed={false}
-                  className="hidden xl:inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  title="Enable Focus AI mode: hides distractions & gives an AI concept study tip"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Focus AI</span>
-                </button>
-              )}
             </div>
           </div>
 
@@ -922,241 +653,25 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
               )}
             </div>
           )}
-        </div>
-      )}
+      </div>
 
-      {/* Main Grid: Centered focused workspace in Focus Mode, or 8/4 split in normal mode */}
+      {/* Main Grid: 8/4 split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className={isFocusMode ? 'lg:col-span-12 max-w-4xl mx-auto w-full space-y-6' : 'lg:col-span-8 space-y-6'}>
-          {/* Focus AI Encouraging Concept Tip (Shown inside Focus AI Workspace) */}
-          {isFocusMode && (
-            <section
-              aria-label="Focus AI Concept Tip"
-              className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-indigo-200 dark:border-indigo-800/70 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  <Lightbulb className="w-4 h-4 shrink-0" />
-                  <span>
-                    Focus AI Tip · Phase 0{activeTask.phaseNumber} ({activeTask.focusArea})
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void fetchFocusAiTip(true)}
-                  disabled={focusTipLoading}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {focusTipLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  )}
-                  <span>{focusTipLoading ? 'Thinking...' : 'New AI Tip'}</span>
-                </button>
-              </div>
-
-              {focusTipLoading && !activeFocusTip ? (
-                <div className="flex items-center gap-2.5 py-2 text-xs text-slate-500 dark:text-slate-400">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500 shrink-0" />
-                  <span>
-                    {language === 'hinglish'
-                      ? `Day ${activeTask.dayNumber} ke concept par focused AI tip taiyar ho rahi hai...`
-                      : `Generating a focused AI tip for Day ${activeTask.dayNumber}...`}
-                  </span>
-                </div>
-              ) : focusTipError && !activeFocusTip ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
-                  <span>{focusTipError}</span>
-                  <button
-                    type="button"
-                    onClick={() => void fetchFocusAiTip(true)}
-                    className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Retry
-                  </button>
-                </div>
-              ) : activeFocusTip ? (
-                <div className="space-y-3">
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
-                    {activeFocusTip.encouragementHeadline}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                    {activeFocusTip.conceptTip}
-                  </p>
-                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
-                    <div className="font-semibold text-emerald-700 dark:text-emerald-400">
-                      2-Minute Focus Cue
-                    </div>
-                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {activeFocusTip.microChallenge}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{activeFocusTip.mindsetAnchor}</span>
-                    {activeFocusTip.modelUsed && (
-                      <span className="font-mono">{activeFocusTip.modelUsed}</span>
-                    )}
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          )}
-
-          {/* Focus Mode 3-Point Progress Insights Panel (Triggered by Insights button) */}
-          {isFocusMode && isInsightsOpen && (
-            <section
-              aria-label="Focus Mode Progress Insights"
-              className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  <BarChart3 className="w-4 h-4 shrink-0" />
-                  <span>
-                    Daily Progress Insights · Day {activeTask.dayNumber}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void handleFetchFocusInsights(true)}
-                    disabled={insightsLoading}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    {insightsLoading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    )}
-                    <span>Refresh</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsInsightsOpen(false)}
-                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                    aria-label="Close Focus Insights"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {insightsLoading ? (
-                <div className="flex items-center gap-2.5 py-3 text-xs text-slate-500 dark:text-slate-400">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500 shrink-0" />
-                  <span>
-                    {language === 'hinglish'
-                      ? 'Aaj ka time spent, completed concepts aur remaining tasks Gemini ke saath analyze ho rahe hain...'
-                      : 'Analyzing completed concepts, roadmap phase progress, and session time via Gemini...'}
-                  </span>
-                </div>
-              ) : insightsError ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
-                  <span>{insightsError}</span>
-                  <button
-                    type="button"
-                    onClick={() => void handleFetchFocusInsights(true)}
-                    className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Retry
-                  </button>
-                </div>
-              ) : focusInsightsData ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                      {focusInsightsData.headline}
-                    </h3>
-                    {focusInsightsData.modelUsed && (
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {focusInsightsData.modelUsed}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Point 1: Time Spent */}
-                    <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          01. Time Spent
-                        </span>
-                        <span className="text-xs font-mono font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
-                          {focusInsightsData.timeSpent.metric}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {focusInsightsData.timeSpent.summary}
-                      </p>
-                    </div>
-
-                    {/* Point 2: Key Concepts Learned */}
-                    <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          02. Key Concepts Learned
-                        </span>
-                        <span className="text-xs font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                          {focusInsightsData.keyConceptsLearned.metric}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {focusInsightsData.keyConceptsLearned.summary}
-                      </p>
-                      {focusInsightsData.keyConceptsLearned.items.length > 0 && (
-                        <ul className="space-y-1 pt-1 text-[11px] text-slate-700 dark:text-slate-300 list-disc list-inside">
-                          {focusInsightsData.keyConceptsLearned.items.map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    {/* Point 3: Remaining Tasks */}
-                    <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          03. Remaining Tasks
-                        </span>
-                        <span className="text-xs font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                          {focusInsightsData.remainingTasks.metric}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {focusInsightsData.remainingTasks.summary}
-                      </p>
-                      {focusInsightsData.remainingTasks.items.length > 0 && (
-                        <ul className="space-y-1 pt-1 text-[11px] text-slate-700 dark:text-slate-300 list-disc list-inside">
-                          {focusInsightsData.remainingTasks.items.map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          )}
-
+        <div className="lg:col-span-8 space-y-6">
           {/* 3-Minute Morning Warmup SRS Queue */}
-          {!isFocusMode && (
-            <MorningWarmupWidget
-              completedConcepts={completedConcepts}
-              language={language}
-            />
-          )}
+          <MorningWarmupWidget
+            completedConcepts={completedConcepts}
+            language={language}
+          />
 
-          {/* Single Source-of-Truth Session Timer (hidden here in Focus Mode because the Focus AI top bar hosts it) */}
-          {!isFocusMode && (
-            <StudyCountdownTimer
-              language={language}
-              dayNumber={activeTask.dayNumber}
-              taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
-              dailyTargetMins={totalMins}
-              controller={sessionTimer}
-            />
-          )}
+          {/* Single Source-of-Truth Session Timer */}
+          <StudyCountdownTimer
+            language={language}
+            dayNumber={activeTask.dayNumber}
+            taskTitle={language === 'hinglish' ? activeTask.hinglishTitle : activeTask.title}
+            dailyTargetMins={totalMins}
+            controller={sessionTimer}
+          />
 
           {/* Day Navigation Toolbar */}
           <div className="flex items-center justify-between gap-4 p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -1195,7 +710,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             careerId={selectedCareerId || 'master-ai'}
             isMasterAi={isMasterAi}
             language={language}
-            isFocusMode={isFocusMode}
             timer={sessionTimer}
             isDayCompleted={isDayCompleted}
             onToggleDayComplete={handleToggleCurrentDay}
@@ -1203,12 +717,10 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
           />
         </div>
 
-        {/* Right Column: Reminders & Day Jump Matrix (Hidden in Focus Mode for distraction-free study) */}
-        {!isFocusMode && (
+        {/* Right Column: Reminders & Day Jump Matrix */}
         <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-8">
-          {/* Browser Notification Reminder Scheduler (Hidden in Focus Mode) */}
-          {!isFocusMode && (
-            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          {/* Browser Notification Reminder Scheduler */}
+          <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -1527,8 +1039,7 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
                   </div>
                 )}
               </div>
-            </div>
-          )}
+          </div>
 
           {/* Quick Day Navigator Matrix */}
           <div className="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
@@ -1563,7 +1074,6 @@ export const DailySchedulerView: React.FC<DailySchedulerViewProps> = ({
             </div>
           </div>
         </div>
-        )}
       </div>
 
       {/* Weekly AI Progress & Weak-Spot Digest Modal */}

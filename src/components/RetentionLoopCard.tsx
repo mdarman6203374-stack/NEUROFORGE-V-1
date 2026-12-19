@@ -40,7 +40,6 @@ interface RetentionLoopCardProps {
   careerId: string;
   isMasterAi: boolean;
   language: Language;
-  isFocusMode: boolean;
   timer: SessionTimerController;
   isDayCompleted: boolean;
   onToggleDayComplete: () => void;
@@ -63,7 +62,6 @@ export const RetentionLoopCard: React.FC<RetentionLoopCardProps> = ({
   careerId,
   isMasterAi,
   language,
-  isFocusMode,
   timer,
   isDayCompleted,
   onToggleDayComplete,
@@ -89,8 +87,8 @@ export const RetentionLoopCard: React.FC<RetentionLoopCardProps> = ({
     setRevealedReviewKeys({});
   }, [careerId, activeTask.dayNumber]);
 
-  // Collapse secondary sections whenever a block timer starts running (or in Focus Mode)
-  const collapseOthers = (timer.isRunning || isFocusMode) && !showAllOverride;
+  // Collapse secondary sections whenever a block timer starts running
+  const collapseOthers = timer.isRunning && !showAllOverride;
 
   // Reset override whenever timer transitions to running
   useEffect(() => {
@@ -236,7 +234,7 @@ export const RetentionLoopCard: React.FC<RetentionLoopCardProps> = ({
               {timer.blocks.map((b) => `${b.minutes}m`).join(' · ')}
             </span>
 
-            {(timer.isRunning || isFocusMode) && (
+            {timer.isRunning && (
               <button
                 type="button"
                 onClick={() => setShowAllOverride((prev) => !prev)}
