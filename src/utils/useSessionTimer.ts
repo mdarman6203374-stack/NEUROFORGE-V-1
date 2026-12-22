@@ -8,7 +8,6 @@ import {
 } from './studySessionLoop';
 import { getLocalDateKey, loadDailyStudyLogs, logStudyMinutesForDate } from './workflowFeatures';
 
-const STORAGE_KEY_SOUND = 'tensorplay_simple_countdown_sound_v1';
 const STORAGE_KEY_BLOCK = 'tensorplay_countdown_routine_block_v2';
 
 const clampMinutes = (val: number): number => {
@@ -26,7 +25,6 @@ export interface SessionTimerController {
   progressPercent: number;
   isRunning: boolean;
   isCompleted: boolean;
-  soundEnabled: boolean;
   todayLoggedMins: number;
   dailyTargetMins: number;
   selectBlock: (blockId: LegacyRoutineBlockId, autoStart?: boolean) => void;
@@ -34,8 +32,6 @@ export interface SessionTimerController {
   toggleRun: () => void;
   reset: () => void;
   logPartialElapsed: () => void;
-  toggleSound: () => void;
-  testChime: () => void;
   dismissCompleted: () => void;
 }
 
@@ -79,23 +75,12 @@ export function useSessionTimer({
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => activeBlock.minutes * 60);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_SOUND);
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
   const [todayLoggedMins, setTodayLoggedMins] = useState<number>(() => {
     const logs = loadDailyStudyLogs();
     return logs[getLocalDateKey()]?.totalMins || 0;
   });
 
   const endTimeRef = useRef<number | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const soundEnabledRef = useRef(soundEnabled);
-  soundEnabledRef.current = soundEnabled;
   const activeBlockRef = useRef(activeBlock);
   activeBlockRef.current = activeBlock;
   const durationRef = useRef(durationMinutes);
@@ -125,13 +110,6 @@ export function useSessionTimer({
 
   useEffect(() => {
     if (!enabled) return;
-    try {
-      localStorage.setItem(STORAGE_KEY_SOUND, String(soundEnabled));
-    } catch {}
-  }, [enabled, soundEnabled]);
-
-  useEffect(() => {
-    if (!enabled) return;
     const syncTodayLog = () => {
       const logs = loadDailyStudyLogs();
       setTodayLoggedMins(logs[getLocalDateKey()]?.totalMins || 0);
@@ -139,55 +117,6 @@ export function useSessionTimer({
     window.addEventListener('tensorplay-study-log-updated', syncTodayLog);
     return () => window.removeEventListener('tensorplay-study-log-updated', syncTodayLog);
   }, [enabled]);
-
-  const unlockAudioContext = useCallback(() => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
-        audioCtxRef.current = new AudioCtx();
-      }
-      if (audioCtxRef.current.state === 'suspended') {
-        void audioCtxRef.current.resume();
-      }
-      return audioCtxRef.current;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  const playCompletionAlert = useCallback(
-    (force = false) => {
-      if (!force && !soundEnabledRef.current) return;
-      try {
-        const ctx = unlockAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const pattern = [
-          { freq: 523.25, start: 0, dur: 0.4, peak: 0.11 },
-          { freq: 659.25, start: 0.13, dur: 0.4, peak: 0.1 },
-          { freq: 783.99, start: 0.26, dur: 0.5, peak: 0.1 },
-          { freq: 1046.5, start: 0.42, dur: 0.65, peak: 0.09 }
-        ];
-        pattern.forEach(({ freq, start, dur, peak }) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now + start);
-          gain.gain.setValueAtTime(0.0001, now + start);
-          gain.gain.linearRampToValueAtTime(peak, now + start + 0.025);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + start);
-          osc.stop(now + start + dur + 0.04);
-        });
-      } catch {}
-    },
-    [unlockAudioContext]
-  );
 
   const recordStudyBlock = useCallback(
     (minsToLog: number, blockLabel: string) => {
@@ -205,7 +134,6 @@ export function useSessionTimer({
     setIsRunning(false);
     setRemainingSeconds(0);
     setIsCompleted(true);
-    playCompletionAlert(false);
 
     const block = activeBlockRef.current;
     const finishedMins = durationRef.current;
@@ -224,7 +152,7 @@ export function useSessionTimer({
         });
       }
     } catch {}
-  }, [dayNumber, playCompletionAlert, recordStudyBlock, taskTitle]);
+  }, [dayNumber, recordStudyBlock, taskTitle]);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -249,7 +177,6 @@ export function useSessionTimer({
 
   const applyDuration = useCallback(
     (mins: number, startNow: boolean, blockId?: RoutineBlockId) => {
-      unlockAudioContext();
       const clamped = clampMinutes(mins);
       if (blockId) {
         setActiveBlockId(blockId);
@@ -266,7 +193,7 @@ export function useSessionTimer({
         setIsRunning(false);
       }
     },
-    [unlockAudioContext]
+    []
   );
 
   const selectBlock = useCallback(
@@ -286,7 +213,6 @@ export function useSessionTimer({
   );
 
   const toggleRun = useCallback(() => {
-    unlockAudioContext();
     if (isRunning) {
       endTimeRef.current = null;
       setIsRunning(false);
@@ -299,7 +225,7 @@ export function useSessionTimer({
     setIsCompleted(false);
     endTimeRef.current = Date.now() + baseSeconds * 1000;
     setIsRunning(true);
-  }, [isRunning, remainingSeconds, durationMinutes, unlockAudioContext]);
+  }, [isRunning, remainingSeconds, durationMinutes]);
 
   const reset = useCallback(() => {
     endTimeRef.current = null;
@@ -317,15 +243,6 @@ export function useSessionTimer({
     }
     reset();
   }, [durationMinutes, remainingSeconds, recordStudyBlock, reset]);
-
-  const toggleSound = useCallback(() => {
-    unlockAudioContext();
-    setSoundEnabled((prev) => !prev);
-  }, [unlockAudioContext]);
-
-  const testChime = useCallback(() => {
-    playCompletionAlert(true);
-  }, [playCompletionAlert]);
 
   const dismissCompleted = useCallback(() => {
     setIsCompleted(false);
@@ -348,7 +265,6 @@ export function useSessionTimer({
     progressPercent,
     isRunning,
     isCompleted,
-    soundEnabled,
     todayLoggedMins,
     dailyTargetMins: safeTarget,
     selectBlock,
@@ -356,8 +272,6 @@ export function useSessionTimer({
     toggleRun,
     reset,
     logPartialElapsed,
-    toggleSound,
-    testChime,
     dismissCompleted
   };
 }

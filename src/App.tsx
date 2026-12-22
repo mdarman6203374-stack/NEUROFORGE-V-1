@@ -76,7 +76,6 @@ import {
 import {
   STREAK_MILESTONES,
   getMatchedMilestone,
-  playMilestoneFanfare,
   fireMilestoneConfetti
 } from './data/streakData';
 import { ROADMAP_PHASES } from './data/roadmapData';
@@ -689,7 +688,6 @@ export default function App() {
     const matched = getMatchedMilestone(newStreak);
     if (matched && !streakState.celebratedMilestones.includes(matched.days)) {
       setTimeout(() => {
-        playMilestoneFanfare();
         setActiveMilestoneCelebration(matched);
       }, 250);
       setStreakState((prev) => ({

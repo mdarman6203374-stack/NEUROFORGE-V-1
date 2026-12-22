@@ -239,7 +239,7 @@ export const TwentyMonthMasterPlanView: React.FC<TwentyMonthMasterPlanViewProps>
                   </span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Launch any routine block directly into the synced focus timer with optional completion chimes
+                  Launch any routine block directly into the synced focus timer
                 </p>
               </div>
               <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 shrink-0 tabular-nums">

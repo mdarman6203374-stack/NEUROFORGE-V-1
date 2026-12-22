@@ -74,43 +74,6 @@ export const getMatchedMilestone = (days: number): StreakMilestone | undefined =
   return STREAK_MILESTONES.find((m) => m.days === days);
 };
 
-// Play a triumphant musical fanfare using Web Audio API (zero external assets needed)
-export const playMilestoneFanfare = () => {
-  try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-
-    // Triumphant ascending arpeggio: C5 (523Hz), E5 (659Hz), G5 (784Hz), C6 (1046Hz)
-    const notes = [
-      { freq: 523.25, time: 0.0, dur: 0.15 },
-      { freq: 659.25, time: 0.14, dur: 0.15 },
-      { freq: 783.99, time: 0.28, dur: 0.18 },
-      { freq: 1046.5, time: 0.44, dur: 0.8 }
-    ];
-
-    notes.forEach((note) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(note.freq, ctx.currentTime + note.time);
-
-      gain.gain.setValueAtTime(0, ctx.currentTime + note.time);
-      gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + note.time + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + note.time + note.dur);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(ctx.currentTime + note.time);
-      osc.stop(ctx.currentTime + note.time + note.dur);
-    });
-  } catch {
-    // Graceful fallback if Web Audio is blocked or unsupported
-  }
-};
-
 // Multi-stage celebration fireworks using dynamically loaded canvas-confetti
 export const fireMilestoneConfetti = () => {
   void import('canvas-confetti')

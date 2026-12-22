@@ -18,8 +18,7 @@ import { StreakMilestone, Language, StreakState } from '../types';
 import {
   STREAK_MILESTONES,
   getNextMilestone,
-  fireMilestoneConfetti,
-  playMilestoneFanfare
+  fireMilestoneConfetti
 } from '../data/streakData';
 import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 
@@ -238,7 +237,6 @@ export const StreakTracker: React.FC<StreakTrackerProps> = ({
                   <button
                     key={m.days}
                     onClick={() => {
-                      playMilestoneFanfare();
                       onTriggerMilestoneCelebration(m);
                     }}
                     className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer group ${
@@ -271,7 +269,6 @@ export const StreakTracker: React.FC<StreakTrackerProps> = ({
                 const target =
                   STREAK_MILESTONES.find((m) => currentStreak >= m.days) ||
                   STREAK_MILESTONES[0];
-                playMilestoneFanfare();
                 onTriggerMilestoneCelebration(target);
               }}
               className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 cursor-pointer"

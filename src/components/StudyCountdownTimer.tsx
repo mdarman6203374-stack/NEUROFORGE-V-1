@@ -4,9 +4,6 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Volume2,
-  VolumeX,
-  Bell,
   CheckCircle2,
   X,
   Sparkles,
@@ -187,20 +184,6 @@ export const StudyCountdownTimer: React.FC<StudyCountdownTimerProps> = ({
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
-
-          <button
-            type="button"
-            onClick={timer.toggleSound}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"
-            title={timer.soundEnabled ? 'Mute completion chime' : 'Enable completion chime'}
-            aria-label={timer.soundEnabled ? 'Mute completion chime' : 'Enable completion chime'}
-          >
-            {timer.soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5" />
-            )}
-          </button>
         </div>
       </div>
     );
@@ -359,34 +342,6 @@ export const StudyCountdownTimer: React.FC<StudyCountdownTimerProps> = ({
             aria-label="Reset countdown"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={timer.toggleSound}
-            className={`h-9 w-9 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-              timer.soundEnabled
-                ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400'
-                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
-            }`}
-            title={timer.soundEnabled ? 'Completion chime ON' : 'Completion chime muted'}
-            aria-label={timer.soundEnabled ? 'Mute completion chime' : 'Enable completion chime'}
-          >
-            {timer.soundEnabled ? (
-              <Volume2 className="w-4 h-4" />
-            ) : (
-              <VolumeX className="w-4 h-4" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={timer.testChime}
-            className="h-9 px-2.5 flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
-            title="Preview completion chime"
-          >
-            <Bell className="w-3.5 h-3.5 text-indigo-500" />
-            <span className="hidden sm:inline">Chime</span>
           </button>
         </div>
       </div>
