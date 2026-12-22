@@ -6,7 +6,6 @@ import { ScheduleQuickTabs } from './components/ScheduleQuickTabs';
 import { DailyQuoteBanner } from './components/DailyQuoteBanner';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import type { RestoredBackupPayload } from './components/ExportModal';
-import { FocusMusicProvider } from './utils/focusMusicContext';
 import { useAuth } from './firebase/authContext';
 
 const RoadmapView = lazy(() =>
@@ -62,9 +61,6 @@ const StreakCelebrationModal = lazy(() =>
 );
 const FloatingAiTutor = lazy(() =>
   import('./components/FloatingAiTutor').then((m) => ({ default: m.FloatingAiTutor }))
-);
-const FocusModeMusicBar = lazy(() =>
-  import('./components/FocusModeMusicBar').then((m) => ({ default: m.FocusModeMusicBar }))
 );
 import {
   Language,
@@ -807,8 +803,7 @@ export default function App() {
   };
 
   return (
-    <FocusMusicProvider>
-      <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 flex flex-col font-sans">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 flex flex-col font-sans">
       {/* Subtle Inspirational AI Engineering Backdrop */}
       <div
         aria-hidden="true"
@@ -874,11 +869,7 @@ export default function App() {
       </div>
 
       {/* Main Container */}
-      <main
-        className={`relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 ${
-          activeTab === 'daily-planner' ? 'pb-24' : ''
-        }`}
-      >
+      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <DailyQuoteBanner language={language} />
 
         <Suspense
@@ -1222,14 +1213,6 @@ export default function App() {
 
       {/* Offline Status Indicator (PWA) */}
       <OfflineIndicator />
-
-      {/* Single Consolidated Focus Audio & Rain Bar on Daily Planner */}
-      {activeTab === 'daily-planner' && (
-        <Suspense fallback={null}>
-          <FocusModeMusicBar language={language} />
-        </Suspense>
-      )}
-      </div>
-    </FocusMusicProvider>
+    </div>
   );
 }
